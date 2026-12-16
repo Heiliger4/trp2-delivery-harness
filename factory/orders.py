@@ -68,9 +68,9 @@ class Orders:
         order_id = str(args.get("order_id") or "")
         if not order_id:
             return {"accepted": False, "message": "order_id is required"}
-        if order_id in self.orders:  # the same order_id twice is one order
+        if order_id in self.orders:  # the same order_id twice is one order, with the same answer
             o = self.orders[order_id]
-            return {"accepted": True, "product_id": o.get("product_id"), "message": "already received"}
+            return o.get("response") or {"accepted": True, "product_id": o.get("product_id"), "message": f"{o.get('kind')} order accepted"}
         if KILL_SWITCH.exists():
             return {"accepted": False, "message": "kill switch is on"}
         kind = args.get("kind") or "new_product"
@@ -88,7 +88,10 @@ class Orders:
         self.traffic.run_id = args.get("run_id") or self.traffic.run_id
         coro = self.run_change(order_id) if kind == "change" else self.run_new(order_id)
         self.tasks[order_id] = asyncio.create_task(self._guard(order_id, coro))
-        return {"accepted": True, "product_id": product_id, "message": f"{kind} order accepted"}
+        response = {"accepted": True, "product_id": product_id, "message": f"{kind} order accepted"}
+        self.orders[order_id]["response"] = response
+        self.save()
+        return response
 
     def status(self, order_id: str) -> dict:
         o = self.orders.get(order_id)
