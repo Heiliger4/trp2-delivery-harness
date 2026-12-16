@@ -9,11 +9,12 @@ import sys
 import uvicorn
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 Q: asyncio.Queue = asyncio.Queue()
 REPLIES: dict = {}
+HANG = {"n": 0}  # number of inbox polls to hold open with keep-alives (reproduces the run-1 hang)
 ACKED: set = set()
 
 
@@ -29,6 +30,14 @@ async def mcp(req: Request):
     p = msg["params"]
     a = p.get("arguments") or {}
     n = p["name"]
+    if n == "endpoint_inbox_next" and HANG["n"] > 0:
+        HANG["n"] -= 1
+
+        async def forever():
+            for _ in range(600):
+                yield b": keep-alive\n\n"
+                await asyncio.sleep(2)
+        return StreamingResponse(forever(), media_type="text/event-stream")
     if n == "endpoint_inbox_next":
         try:
             item = await asyncio.wait_for(Q.get(), timeout=min(float(a.get("wait_s", 0)), 2))
@@ -55,7 +64,12 @@ async def replies(_: Request):
     return JSONResponse(REPLIES)
 
 
-app = Starlette(routes=[Route("/api/mcp/relay", mcp, methods=["POST"]), Route("/push", push, methods=["POST"]), Route("/replies", replies)])
+async def hang(req: Request):
+    HANG["n"] = int((await req.json()).get("n", 3))
+    return JSONResponse(HANG)
+
+
+app = Starlette(routes=[Route("/hang", hang, methods=["POST"]), Route("/api/mcp/relay", mcp, methods=["POST"]), Route("/push", push, methods=["POST"]), Route("/replies", replies)])
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=int(sys.argv[1]) if len(sys.argv) > 1 else 18900, log_level="warning")

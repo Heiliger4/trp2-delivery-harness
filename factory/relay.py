@@ -60,9 +60,11 @@ class Relay:
                 self.last_ok = time.time()
             except Exception as e:
                 _log({"event": "poll_error", "worker": n, "error": repr(e)})
-                if time.time() - self.last_ok > 60:  # nothing got through for a minute: fresh connection
+                if isinstance(e, asyncio.TimeoutError) or time.time() - self.last_ok > 60:  # held stream or a quiet minute: fresh connection
                     self.last_ok = time.time()
                     old_client = self.client
+                    if self.client is not old_client:
+                        continue
                     self.client = MCPClient(old_client.url, old_client.token, timeout=60, name="delivery-harness-relay")
                     _log({"event": "relay_reconnect"})
                 await asyncio.sleep(backoff)
