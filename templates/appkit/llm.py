@@ -40,9 +40,16 @@ class Reader:
                     r.raise_for_status()
                     text = "".join(b.get("text", "") for b in r.json().get("content", []))
                 else:
-                    r = await c.post(f"{self.base_url}/chat/completions", headers={"Authorization": f"Bearer {self.key}"},
-                                     json={"model": self.model, "temperature": 0,
-                                           "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
+                    body = {"model": self.model, "temperature": 0,
+                            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+                    effort = os.environ.get("HARNESS_READER_REASONING", "low" if "gemini" in self.model else "")
+                    if effort:
+                        body["reasoning_effort"] = effort
+                    for attempt in range(3):  # free tiers answer 503 "high demand" now and then
+                        r = await c.post(f"{self.base_url}/chat/completions", headers={"Authorization": f"Bearer {self.key}"}, json=body)
+                        if r.status_code not in (429, 500, 502, 503) or attempt == 2:
+                            break
+                        await __import__("asyncio").sleep(1.5 * (attempt + 1))
                     r.raise_for_status()
                     text = r.json()["choices"][0]["message"]["content"]
             m = re.search(r"\{.*\}", text, re.S)
