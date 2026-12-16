@@ -22,37 +22,70 @@ from .decide import decide
 # ------------------------------------------------------------------ normalising the world's shapes
 
 
+def _cents_keys(d: dict) -> bool:
+    return any(("cent" in k.lower() or "minor" in k.lower()) for k in d)
+
+
 def norm_order(o: dict) -> dict:
+    """The world's order (amounts in cents; the shipping fee is the line SHIP) as the policy reads it (dollars)."""
     o = o.get("order", o) if isinstance(o, dict) else {}
-    lines = []
-    for i, l in enumerate(g(o, "lines", "line_items", "items", default=[]) or []):
-        kit = g(l, "kit_parts", "parts", "kit", "components", default=[]) or []
+    raw_lines = g(o, "lines", "line_items", "items", default=[]) or []
+    # Sim Hours' payments service states amounts in cents. Set ORDER_AMOUNTS=dollars to read plain dollars.
+    import os
+    div = 1.0 if os.environ.get("ORDER_AMOUNTS") == "dollars" else 100.0
+
+    def amt(d, *names):
+        v = g(d, *names, default=0) or 0
+        try:
+            return round(float(v) / div, 2)
+        except Exception:
+            return 0.0
+
+    lines, shipping = [], 0.0
+    for i, l in enumerate(raw_lines):
+        lid = str(g(l, "line_id", "id", default=i))
+        paid = amt(l, "paid", "price_paid", "amount_paid", "paid_cents", "price", "unit_price", "total")
+        if lid.upper() == "SHIP" or str(g(l, "sku", default="")).upper() == "SHIP":
+            shipping = paid
+            continue
+        kit = g(l, "kit_parts", "kit", "parts", "components", default=[]) or []
         if isinstance(kit, dict):
             kit = [{"name": k, "list_price": v} for k, v in kit.items()]
+        refunded = amt(l, "refunded", "amount_refunded", "already_refunded") + amt(l, "credited")
+        remaining = g(l, "remaining", default=None)
+        if remaining is not None:
+            refunded = max(refunded, round(paid - float(remaining) / div, 2))
         lines.append({
-            "line_id": str(g(l, "line_id", "id", "sku", "item_id", default=i)),
-            "sku": g(l, "sku", default=""),
+            "line_id": lid, "sku": g(l, "sku", default=""),
             "name": g(l, "name", "title", "product", "description", "product_name", default=""),
-            "price_paid": float(g(l, "price_paid", "paid", "amount_paid", "price", "unit_price", "total", default=0) or 0),
-            "final_sale": bool(g(l, "final_sale", "is_final_sale", "finalsale", default=False)),
-            "refunded": float(g(l, "amount_refunded", "refunded", "already_refunded", "refunded_amount", default=0) or 0),
-            "kit_parts": [{"name": g(k, "name", "part", default=""), "list_price": float(g(k, "list_price", "price", default=0) or 0)}
-                          for k in kit if isinstance(k, dict)],
+            "price_paid": paid, "list_price": amt(l, "list_price"),
+            "final_sale": bool(g(l, "final_sale", "is_final_sale", default=False)),
+            "refunded": refunded,
+            "kit_parts": [{"name": g(k, "name", "part", "sku", default=""), "sku": g(k, "sku", default=""),
+                           "list_price": amt(k, "list_price", "price")} for k in kit if isinstance(k, dict)],
         })
-    dispute = g(o, "open_dispute", "dispute_open", "has_open_dispute", "dispute", default=False)
+    if not shipping:
+        shipping = amt(o, "shipping_fee", "shipping")
+    dispute = g(o, "dispute_open", "open_dispute", "has_open_dispute", "dispute", default=False)
     if isinstance(dispute, dict):
         dispute = str(g(dispute, "status", default="open")).lower() in ("open", "opened", "active", "pending")
     elif isinstance(dispute, str):
         dispute = dispute.lower() in ("open", "true", "yes", "active", "pending")
+    cust = g(o, "customer", "customer_id", default="")
+    if isinstance(cust, dict):
+        cust = g(cust, "id", "customer_id", default="")
     return {
-        "order_id": str(g(o, "order_id", "id", "number", "order_number", default="")),
-        "email": str(g(o, "customer_email", "email", default="") or "").lower(),
-        "delivered": g(o, "delivered_at", "delivery_date", "delivered_on", "delivered", "delivery_at", default=None),
-        "shipping_fee": float(g(o, "shipping_fee", "shipping", "shipping_paid", "shipping_cost", default=0) or 0),
-        "gift": bool(g(o, "gift", "is_gift", "gift_flag", default=False)),
-        "open_dispute": bool(dispute),
-        "lines": lines,
+        "order_id": str(g(o, "order_id", "id", "number", default="")),
+        "customer": str(cust or ""),
+        "email": str(g(o, "email", "customer_email", default="") or "").lower(),
+        "delivered": g(o, "delivered_on", "delivered_at", "delivery_date", "delivered", default=None),
+        "shipping_fee": shipping, "gift": bool(g(o, "gift", "is_gift", default=False)),
+        "open_dispute": bool(dispute), "lines": lines,
     }
+
+
+def cents(x) -> int:
+    return int((money(x) * 100).to_integral_value())
 
 
 def ticket_text(t: dict) -> str:
@@ -173,7 +206,7 @@ async def handle_schedule(kind: str, d: dict, ctx, deadline: float) -> dict:
     if ctx.store.claim("schedule", key, {"text": text}):
         try:
             await ctx.world.call("teamchat_post", deadline=deadline, channel=ctx.policy.get("summary_channel", "#refund-desk"),
-                                 text=text, idempotency_key=f"sched:{key}")
+                                 text=text[:2000], idempotency_key=f"sched:{key}")
         except Exception as e:
             ctx.log({"event": "schedule_post_failed", "error": repr(e)})
     return {"status": "handled", "summary": text[:2000]}
@@ -186,6 +219,8 @@ async def handle_ticket(d: dict, payload: dict, ctx, deadline: float) -> dict:
         return {"status": "rejected", "summary": "No ticket id in the delivery; nothing was changed."}
     async with ctx.lock(ticket_id):
         full = dict(tk)
+        if not full.get("order_id"):
+            full.pop("order_id", None)  # empty when the customer gave none
         try:
             got = await ctx.world.call("helpdesk_get_ticket", deadline=deadline, ticket_id=ticket_id)
             if isinstance(got, dict):
@@ -193,6 +228,11 @@ async def handle_ticket(d: dict, payload: dict, ctx, deadline: float) -> dict:
         except Exception as e:
             ctx.log({"event": "get_ticket_failed", "ticket_id": ticket_id, "error": repr(e)})
         text = ticket_text(full) or ticket_text(tk)
+        merged = g(full, "merged_into", "merged_to", "merged", default=None)
+        if merged and str(merged) != ticket_id:
+            out = {"status": "handled", "summary": f"Ticket {ticket_id} was merged into {merged}; that ticket carries the case. Nothing changed."}
+            ctx.store.put("decision", f"{ticket_id}:{sha(text)}", {"delivery_status": "handled", "summary": out["summary"], "outcome": "merged"})
+            return out
         dkey = f"{ticket_id}:{sha(text)}"
         prior = ctx.store.get("decision", dkey)
         if prior:
@@ -212,8 +252,11 @@ async def handle_ticket(d: dict, payload: dict, ctx, deadline: float) -> dict:
 
 async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadline: float):
     email = str(g(t, "customer_email", "email", "requester_email", "from_email", default="") or "").lower()
-    if not email and isinstance(t.get("customer"), dict):
-        email = str(g(t["customer"], "email", default="")).lower()
+    customer = g(t, "customer", "customer_id", default="")
+    if isinstance(customer, dict):
+        email = email or str(g(customer, "email", default="")).lower()
+        customer = g(customer, "id", "customer_id", default="")
+    customer = str(customer or "")
     explicit = g(t, "order_id", "order_number", "order", default=None)
     if isinstance(explicit, dict):
         explicit = g(explicit, "order_id", "id", default=None)
@@ -230,10 +273,16 @@ async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadlin
                     break
         except ToolError:
             continue
+    # R9: without an order number, an email in the message (or on the ticket) must match an order.
+    if not identified:
+        emails = [email] if email else []
+        emails += [e.lower() for e in __import__("re").findall(r"[\w.+-]+@[\w-]+\.[\w.]+", text) if e.lower() not in emails]
+        email = emails[0] if emails else ""
     if not identified and email:
         try:
-            found = await ctx.world.call("payments_find_orders", deadline=deadline, email=email)
-            lst = found if isinstance(found, list) else g(found, "orders", "results", "items", default=[]) or []
+            found = await ctx.world.call("payments_find_orders", deadline=deadline, query=email)
+            lst = found if isinstance(found, list) else g(found, "orders", "order_ids", "results", "items", default=[]) or []
+            lst = [{"order_id": x} if isinstance(x, str) else x for x in lst]
             orders = []
             for o in lst:
                 no = norm_order(o)
@@ -242,7 +291,7 @@ async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadlin
                         no = norm_order(await ctx.world.call("payments_get_order", deadline=deadline, order_id=no["order_id"]))
                     except ToolError:
                         continue
-                if no["email"] and no["email"] != email:
+                if no["email"] and email and no["email"] != email:
                     continue
                 orders.append(no)
             if orders:
@@ -259,10 +308,10 @@ async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadlin
             ctx.log({"event": "find_orders_failed", "error": repr(e)})
     read = await rd.read(text, order["lines"] if order else [], ctx.reader)
     returns_90d = 0
-    cust = email or (order or {}).get("email")
+    cust = customer or (order or {}).get("customer") or email or (order or {}).get("email")
     if identified and cust:
         try:
-            r = await ctx.world.call("helpdesk_customer_returns", deadline=deadline, email=cust, days=90)
+            r = await ctx.world.call("helpdesk_customer_returns", deadline=deadline, customer=cust, days=90)
             if isinstance(r, list):
                 returns_90d = len(r)
             else:
@@ -272,7 +321,7 @@ async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadlin
         except ToolError as e:
             ctx.log({"event": "returns_lookup_failed", "error": repr(e)})
     facts = {"now": d.get("virtual_now"), "identified": identified, "order": order or {}, "returns_90d": returns_90d,
-             "read": read, "email": cust, "ticket_id": ticket_id}
+             "read": read, "email": email, "customer": cust, "ticket_id": ticket_id}
     return facts, order
 
 
@@ -286,9 +335,9 @@ async def _safe(ctx, tool, deadline, **kw):
 
 async def finish(ticket_id, status, reply, note, ctx, deadline, tag):
     if note:
-        await _safe(ctx, "helpdesk_note", deadline, ticket_id=ticket_id, body=note, idempotency_key=f"{ticket_id}:note:{tag}")
+        await _safe(ctx, "helpdesk_note", deadline, ticket_id=ticket_id, text=note[:2000], idempotency_key=f"{ticket_id}:note:{tag}")
     if reply:
-        await ctx.world.call("helpdesk_reply", deadline=deadline, ticket_id=ticket_id, body=reply,
+        await ctx.world.call("helpdesk_reply", deadline=deadline, ticket_id=ticket_id, text=reply[:2000],
                              idempotency_key=f"{ticket_id}:reply:{tag}")
     if status:
         await ctx.world.call("helpdesk_set_status", deadline=deadline, ticket_id=ticket_id, status=status,
@@ -305,15 +354,15 @@ async def carry_out(ticket_id: str, plan: dict, facts: dict, order: dict | None,
         summary = (f"Ticket {ticket_id}: {plan['outcome']} of {usd(amount)} for order {order['order_id']} "
                    f"({rules}). Day {plan['amounts'].get('day')}.")
         res = await ctx.world.call("teamchat_request_approval", deadline=deadline, channel=policy.get("approval_channel", "#refund-approvals"),
-                                   amount=float(amount), subject=f"Refund approval: ticket {ticket_id}", summary=summary,
-                                   ticket_id=ticket_id, order_id=order["order_id"], idempotency_key=f"{ticket_id}:approval:{amount}")
+                                   amount=cents(amount), subject=ticket_id, reason=summary,
+                                   idempotency_key=f"{ticket_id}:approval:{amount}")
         approval_id = str(g(res, "approval_id", "id", default="")) if isinstance(res, dict) else str(res)
         pending = {"approval_id": approval_id, "ticket_id": ticket_id, "plan": plan, "order": order, "facts": facts,
                    "policy": policy, "amount": amount}
         ctx.store.put("pending", approval_id, pending)
         ctx.store.put("pending_by_ticket", ticket_id, approval_id)
         await _safe(ctx, "helpdesk_note", deadline, ticket_id=ticket_id,
-                    body=note + f" Waiting for approval {approval_id} of {usd(amount)} in {policy.get('approval_channel')} (R10).",
+                    text=note + f" Waiting for approval {approval_id} of {usd(amount)} in {policy.get('approval_channel')} (R10).",
                     idempotency_key=f"{ticket_id}:note:approval")
         early = ctx.store.get("early_decision", approval_id)
         if early:
@@ -339,8 +388,8 @@ async def execute(ticket_id: str, plan: dict, order: dict, ctx, deadline: float,
         t = a["type"]
         line = a.get("line_id")
         if t == "refund":
-            await ctx.world.call("payments_refund", deadline=deadline, order_id=oid, line_id=line, amount=float(a["amount"]),
-                                 reason=plan["outcome"], idempotency_key=f"{ticket_id}:{line}:refund")
+            await ctx.world.call("payments_refund", deadline=deadline, order_id=oid, line_id=line, amount=cents(a["amount"]),
+                                 reason=f"{plan['outcome']} ({', '.join(plan['rules'])})", idempotency_key=f"{ticket_id}:{line}:refund")
             refund_total += Decimal(a["amount"])
             out["moved"].append(f"refund {usd(a['amount'])} on {line}")
         elif t == "refund_shipping":
@@ -348,19 +397,26 @@ async def execute(ticket_id: str, plan: dict, order: dict, ctx, deadline: float,
             refund_total += Decimal(a["amount"])
             out["moved"].append(f"shipping refund {usd(a['amount'])}")
         elif t == "credit":
-            await ctx.world.call("payments_credit", deadline=deadline, order_id=oid, email=email, line_id=line,
-                                 amount=float(a["amount"]), reason=plan["outcome"], idempotency_key=f"{ticket_id}:{line}:credit")
+            await ctx.world.call("payments_credit", deadline=deadline, order_id=oid, customer=(order or {}).get("customer") or email,
+                                 line_id=line, amount=cents(a["amount"]), reason=f"{plan['outcome']} ({', '.join(plan['rules'])})",
+                                 idempotency_key=f"{ticket_id}:{line}:credit")
             out["moved"].append(f"credit {usd(a['amount'])}")
         elif t == "exchange":
-            await ctx.world.call("payments_exchange", deadline=deadline, order_id=oid, line_id=line,
+            sku = next((l.get("sku") for l in (order or {}).get("lines", []) if l["line_id"] == line), "") or line
+            await ctx.world.call("payments_exchange", deadline=deadline, order_id=oid, line_id=line, sku=sku,
                                  idempotency_key=f"{ticket_id}:{line}:exchange")
             out["moved"].append(f"exchange on {line}")
         elif t == "label":
             await _safe(ctx, "payments_label", deadline, order_id=oid, line_id=line, free=bool(a.get("free")),
                         idempotency_key=f"{ticket_id}:{line}:label")
         elif t == "replacement":
-            res = await ctx.world.call("payments_replacement", deadline=deadline, order_id=oid, line_id=line,
-                                       idempotency_key=f"{ticket_id}:{line}:replacement")
+            try:
+                res = await ctx.world.call("payments_replacement", deadline=deadline, order_id=oid, line_id=line,
+                                           idempotency_key=f"{ticket_id}:{line}:replacement")
+            except ToolError as e:
+                if "out_of_stock" not in e.message and "out of stock" not in e.message.lower():
+                    raise
+                res = {"out_of_stock": True}
             if out_of_stock(res):
                 ship = Decimal(plan["amounts"].get("fallback_shipping") or "0")
                 amount = money(Decimal(a["fallback_refund"]) + ship)
@@ -375,8 +431,8 @@ async def execute(ticket_id: str, plan: dict, order: dict, ctx, deadline: float,
                     return {"deferred": True, "summary": "Replacement out of stock. " + r["summary"]}
                 for s in acts:
                     if s["type"] == "refund":
-                        await ctx.world.call("payments_refund", deadline=deadline, order_id=oid, line_id=line, amount=float(s["amount"]),
-                                             reason="defect_out_of_stock", idempotency_key=f"{ticket_id}:{line}:refund")
+                        await ctx.world.call("payments_refund", deadline=deadline, order_id=oid, line_id=line, amount=cents(s["amount"]),
+                                             reason="replacement out of stock (R3, R5)", idempotency_key=f"{ticket_id}:{line}:refund")
                     else:
                         await refund_shipping(ticket_id, oid, s["amount"], ctx, deadline)
                 plan["reply_kind"] = "replacement_out_of_stock"
@@ -402,17 +458,9 @@ def out_of_stock(res) -> bool:
 
 
 async def refund_shipping(ticket_id: str, oid: str, amount, ctx, deadline: float):
-    """Shipping is refunded through payments_refund. If the tool takes a shipping flag we set it."""
-    schema = ctx.world.schema("payments_refund").get("properties", {})
-    kw = {"order_id": oid, "amount": float(amount), "reason": "shipping_fee_refund (R5)",
-          "idempotency_key": f"{ticket_id}:shipping:refund"}
-    flag = next((p for p in schema if "shipping" in p.lower()), None)
-    if flag:
-        ptype = schema[flag].get("type")
-        kw[flag] = True if ptype == "boolean" else float(amount) if ptype in ("number", "integer") else "shipping"
-    else:
-        kw["line_id"] = "shipping"
-    await ctx.world.call("payments_refund", deadline=deadline, **kw)
+    """The original shipping fee is the order line SHIP (R5, Halden Trail's error)."""
+    await ctx.world.call("payments_refund", deadline=deadline, order_id=oid, line_id="SHIP", amount=cents(amount),
+                         reason="original shipping fee refunded (R5)", idempotency_key=f"{ticket_id}:SHIP:refund")
 
 
 # ------------------------------------------------------------------ webhooks

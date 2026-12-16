@@ -93,6 +93,20 @@ class Orders:
         self.save()
         return response
 
+    def retry(self, order_id: str) -> dict:
+        """Run a failed order's pipeline again (operator action, local only). The order id and world are unchanged."""
+        o = self.orders.get(order_id)
+        if not o:
+            return {"ok": False, "error": "unknown order"}
+        if o["state"] not in ("failed",):
+            return {"ok": False, "error": f"order is {o['state']}"}
+        o.setdefault("retries", 0)
+        o["retries"] += 1
+        self.set_state(order_id, "queued", note=f"retry {o['retries']} by operator")
+        coro = self.run_change(order_id) if o["kind"] == "change" else self.run_new(order_id)
+        self.tasks[order_id] = asyncio.create_task(self._guard(order_id, coro))
+        return {"ok": True, "state": "queued"}
+
     def status(self, order_id: str) -> dict:
         o = self.orders.get(order_id)
         if not o:

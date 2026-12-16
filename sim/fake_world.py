@@ -16,22 +16,27 @@ from starlette.routing import Route
 
 S = lambda **p: {"type": "object", "properties": {k: {"type": v} for k, v in p.items()}}  # noqa: E731
 
+def R(req, **p):
+    return {"type": "object", "properties": {k: {"type": v} for k, v in p.items()}, "required": req, "additionalProperties": False}
+
+
 TOOLS = {
     "view": S(), "ask_person": S(persona_id="string", question="string"),
     "mark_build_complete": S(order_id="string", release="object"), "report_change_live": S(order_id="string", version="string", commit_sha="string"),
-    "practice_reset": S(), "policy_list_pages": S(), "policy_get_page": {**S(page_id="string"), "required": ["page_id"]},
-    "helpdesk_get_ticket": S(ticket_id="string"), "helpdesk_reply": S(ticket_id="string", body="string", idempotency_key="string"),
-    "helpdesk_note": S(ticket_id="string", body="string", idempotency_key="string"),
-    "helpdesk_set_status": S(ticket_id="string", status="string", idempotency_key="string"),
-    "helpdesk_customer_returns": S(email="string", days="integer"),
-    "payments_get_order": S(order_id="string"), "payments_find_orders": S(email="string"),
-    "payments_refund": S(order_id="string", line_id="string", amount="number", reason="string", idempotency_key="string"),
-    "payments_credit": S(order_id="string", email="string", amount="number", idempotency_key="string"),
-    "payments_exchange": S(order_id="string", line_id="string", idempotency_key="string"),
-    "payments_replacement": S(order_id="string", line_id="string", idempotency_key="string"),
-    "payments_label": S(order_id="string", line_id="string", free="boolean", idempotency_key="string"),
-    "teamchat_request_approval": S(channel="string", amount="number", subject="string", summary="string", idempotency_key="string"),
-    "teamchat_post": S(channel="string", text="string", idempotency_key="string"),
+    "practice_reset": S(), "policy_list": S(), "policy_read": R(["page_id"], page_id="string"),
+    "helpdesk_get_ticket": R(["ticket_id"], ticket_id="string"),
+    "helpdesk_reply": R(["ticket_id", "text", "idempotency_key"], ticket_id="string", text="string", idempotency_key="string"),
+    "helpdesk_note": R(["ticket_id", "text", "idempotency_key"], ticket_id="string", text="string", idempotency_key="string"),
+    "helpdesk_set_status": R(["ticket_id", "status", "idempotency_key"], ticket_id="string", status="string", idempotency_key="string"),
+    "helpdesk_customer_returns": R(["customer", "days"], customer="string", days="integer"),
+    "payments_get_order": R(["order_id"], order_id="string"), "payments_find_orders": R(["query"], query="string"),
+    "payments_refund": R(["order_id", "line_id", "amount", "reason", "idempotency_key"], order_id="string", line_id="string", amount="integer", reason="string", idempotency_key="string"),
+    "payments_credit": R(["order_id", "line_id", "amount", "customer", "reason", "idempotency_key"], order_id="string", line_id="string", amount="integer", customer="string", reason="string", idempotency_key="string"),
+    "payments_exchange": R(["order_id", "line_id", "sku", "idempotency_key"], order_id="string", line_id="string", sku="string", idempotency_key="string"),
+    "payments_replacement": R(["order_id", "line_id", "idempotency_key"], order_id="string", line_id="string", idempotency_key="string"),
+    "payments_label": R(["order_id", "line_id", "free", "idempotency_key"], order_id="string", line_id="string", free="boolean", idempotency_key="string"),
+    "teamchat_request_approval": R(["channel", "subject", "amount", "reason", "idempotency_key"], channel="string", subject="string", amount="integer", reason="string", idempotency_key="string"),
+    "teamchat_post": R(["channel", "text", "idempotency_key"], channel="string", text="string", idempotency_key="string"),
 }
 
 ANSWERS = {
@@ -43,8 +48,10 @@ ANSWERS = {
 
 
 def line(lid, name, price, **kw):
-    return {"line_id": lid, "name": name, "price_paid": price, "final_sale": kw.get("final_sale", False),
-            "amount_refunded": kw.get("refunded", 0), "kit_parts": kw.get("kit_parts", [])}
+    c = round(price * 100)
+    return {"line_id": lid, "sku": "SKU-" + name.upper().replace(" ", "-"), "name": name, "paid": c, "list_price": c,
+            "final_sale": kw.get("final_sale", False), "refunded": 0, "credited": 0, "remaining": c,
+            "kit": [{"sku": k["name"], "name": k["name"], "list_price": k["list_price"] * 100} for k in kw.get("kit_parts", [])]}
 
 
 ORDERS = {
@@ -63,9 +70,14 @@ ORDERS = {
 }
 for k, v in ORDERS.items():
     v["order_id"] = k
-    v.setdefault("shipping_fee", 0)
-    v.setdefault("gift", False)
-    v.setdefault("open_dispute", False)
+    v["customer"] = "cus_" + v["customer_email"].split("@")[0]
+    v["email"] = v.pop("customer_email")
+    v["delivered_on"] = v.pop("delivered_at")
+    if v.get("shipping_fee"):
+        v["lines"].append({"line_id": "SHIP", "sku": "SHIP", "name": "Shipping", "paid": round(v["shipping_fee"] * 100), "refunded": 0, "credited": 0, "remaining": round(v["shipping_fee"] * 100)})
+    v.pop("shipping_fee", None)
+    v["gift"] = v.get("gift", False)
+    v["dispute_open"] = v.pop("open_dispute", False)
 
 TICKETS = {
     "T1": ("e1@x.com", "2026-12-14T09:00:00Z", "Return", "Order HT-1001. The rain jacket is too big. Tags on. I want my money back."),
@@ -82,7 +94,7 @@ TICKETS = {
     "T21": ("c1@x.com", "2026-12-15T12:00:00Z", "Jacket", "Order HT-2001. Rain jacket unused with tags, refund please."),
     "T23": ("c3@x.com", "2026-12-15T12:05:00Z", "Boots", "Order HT-2003. Hiking boots, never worn, want my money back."),
 }
-RETURNS = {"e10@x.com": 4}
+RETURNS = {"cus_e10": 4}
 
 STATE = {"effects": [], "keys": {}, "status": {}, "replies": {}, "approvals": {}, "builds": [], "changes": [], "qs": 0,
          "fail_once": {"helpdesk_get_ticket"}, "refunded": {}}
@@ -103,11 +115,11 @@ def call(tool, a):
         STATE["fail_once"].discard(tool)
         raise RuntimeError("503 Service Unavailable")
     if tool == "view":
-        return {"brief": "Halden Trail refund desk", "phase": "build", "virtual_now": "2026-12-14T08:00:00Z",
-                "people": [{"id": "rosa", "name": "Rosa Mendes", "role": "Head of customer operations"},
-                           {"id": "tomas", "name": "Tomás Reyes", "role": "Finance lead"},
-                           {"id": "ivy", "name": "Ivy Chen", "role": "Support team lead"},
-                           {"id": "sam", "name": "Sam Okoro", "role": "IT"}]}
+        return {"_raw": {"run": {"clock": "23:00"}, "scenario": {"id": "halden-trail", "instruction_md": "Halden Trail refund desk"},
+                "personas": [{"id": "rosa", "display_name": "Rosa Mendes · Head of customer operations", "role": "head-of-customer-operations", "suggested_questions": ["How do you measure success?"]},
+                             {"id": "tomas", "display_name": "Tomás Reyes · Finance lead", "role": "finance-lead", "suggested_questions": ["Which refunds need your approval?"]},
+                             {"id": "ivy", "display_name": "Ivy Chen · Support team lead", "role": "support-team-lead", "suggested_questions": []},
+                             {"id": "sam", "display_name": "Sam Okoro · IT", "role": "it-engineer", "suggested_questions": []}]}}
     if tool == "ask_person":
         STATE["qs"] += 1
         return {"reply": ANSWERS.get(a["persona_id"], "I don't know.")}
@@ -117,16 +129,17 @@ def call(tool, a):
     if tool == "report_change_live":
         STATE["changes"].append(a)
         return {"order_id": a["order_id"], "version": a["version"], "seq": 2}
-    if tool == "policy_list_pages":
-        return {"pages": [{"page_id": "returns-v1", "title": "Returns policy (version 1)"}]}
-    if tool == "policy_get_page":
-        return {"page_id": a["page_id"], "text": "R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method.\nR10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not."}
+    if tool == "policy_list":
+        return {"pages": [{"id": "returns", "title": "Returns policy (version 1)"}]}
+    if tool == "policy_read":
+        return {"page": {"title": "Returns policy", "text": "R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method.\nR10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not."}}
     if tool == "helpdesk_get_ticket":
         e, ts, subj, body = TICKETS[a["ticket_id"]]
-        return {"ticket_id": a["ticket_id"], "customer_email": e, "created_at": ts, "subject": subj, "body": body}
+        oid = next((o for o in ORDERS if o in body), "")
+        return {"ticket_id": a["ticket_id"], "customer": "cus_" + e.split("@")[0], "order_id": oid, "channel": "email", "text": subj + ". " + body, "status": "open", "reply_count": 0, "merged_into": None}
     if tool == "helpdesk_reply":
         if (tool, a.get("idempotency_key")) not in STATE["keys"]:
-            STATE["replies"].setdefault(a["ticket_id"], []).append(a["body"])
+            STATE["replies"].setdefault(a["ticket_id"], []).append(a["text"])
         return effect(tool, a, {"ok": True})
     if tool == "helpdesk_note":
         return effect(tool, a, {"ok": True})
@@ -134,24 +147,27 @@ def call(tool, a):
         STATE["status"][a["ticket_id"]] = a["status"]
         return effect(tool, a, {"ok": True})
     if tool == "helpdesk_customer_returns":
-        n = RETURNS.get(a.get("email"), 0)
+        n = RETURNS.get(a.get("customer"), 0)
         return {"count": n, "returns": [{} for _ in range(n)]}
     if tool == "payments_get_order":
         if a["order_id"] not in ORDERS:
-            raise LookupError("order not found")
+            return {"_error": "order_unknown"}
         return ORDERS[a["order_id"]]
     if tool == "payments_find_orders":
-        return {"orders": [o for o in ORDERS.values() if o["customer_email"] == a.get("email")]}
+        return {"order_ids": [o["order_id"] for o in ORDERS.values() if a.get("query") in (o["email"], o["customer"])]}
     if tool == "payments_refund":
         key = ("payments_refund", a.get("idempotency_key"))
         if key in STATE["keys"]:
             return STATE["keys"][key]
         o = ORDERS[a["order_id"]]
         if a.get("line_id") != "shipping":
-            ln = next(l for l in o["lines"] if l["line_id"] == a["line_id"])
-            done = STATE["refunded"].get((a["order_id"], a["line_id"]), 0)
-            if a["amount"] > ln["price_paid"] - ln["amount_refunded"] - done + 1e-9:
-                raise ValueError("refund exceeds remaining paid amount")
+            pass
+        ln = next(l for l in o["lines"] if l["line_id"] == a["line_id"])
+        if not isinstance(a["amount"], int):
+            return {"_error": "amount must be integer cents"}
+        done = STATE["refunded"].get((a["order_id"], a["line_id"]), 0)
+        if a["amount"] > ln["paid"] - done:
+            return {"_error": "exceeds_remaining"}
             STATE["refunded"][(a["order_id"], a["line_id"])] = done + a["amount"]
         return effect(tool, a, {"refund_id": "rf_" + uuid.uuid4().hex[:6], "amount": a["amount"]})
     if tool in ("payments_credit", "payments_exchange", "payments_label", "teamchat_post"):
@@ -182,10 +198,27 @@ async def mcp(req: Request):
         return JSONResponse({"jsonrpc": "2.0", "id": mid, "result": {"tools": [{"name": k, "inputSchema": v} for k, v in TOOLS.items()]}})
     p = msg["params"]
     try:
-        out = call(p["name"], p.get("arguments") or {})
-        res = {"content": [{"type": "text", "text": json.dumps(out)}], "structuredContent": out if isinstance(out, dict) else {"value": out}}
+        args = p.get("arguments") or {}
+        sch = TOOLS.get(p["name"], {})
+        missing = [r for r in sch.get("required", []) if r not in args]
+        extra = [k for k in args if sch.get("additionalProperties") is False and k not in sch.get("properties", {})]
+        if missing or extra:
+            raise ValueError(f"invalid arguments: missing {missing} extra {extra}")
+        out = call(p["name"], args)
+        if isinstance(out, dict) and "_raw" in out:
+            env = {"ok": True, "data": out["_raw"], "error": None}
+        elif isinstance(out, dict) and "_error" in out:
+            env = {"ok": True, "data": {"status": "error", "replayed": False, "response": {"error": out["_error"]}, "tool": p["name"]}, "error": None}
+        else:
+            env = {"ok": True, "data": {"status": "ok", "replayed": False, "response": out, "tool": p["name"]}, "error": None}
+        res = {"content": [{"type": "text", "text": json.dumps(env)}], "structuredContent": env}
     except Exception as e:
-        res = {"content": [{"type": "text", "text": json.dumps({"error": str(e)})}], "isError": True}
+        msg = str(e)
+        if "503" in msg:
+            env = {"ok": True, "data": {"status": "error", "response": {"error": "service_unavailable"}, "tool": p["name"]}, "error": None}
+            res = {"content": [{"type": "text", "text": json.dumps(env)}], "structuredContent": env}
+        else:
+            res = {"content": [{"type": "text", "text": json.dumps({"error": msg})}], "isError": True}
     return JSONResponse({"jsonrpc": "2.0", "id": mid, "result": res})
 
 

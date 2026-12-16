@@ -96,6 +96,12 @@ async def product_health(request: Request):
     return JSONResponse({"ok": ok, "version": v.version}, status_code=200 if ok else 503)
 
 
+async def retry(request: Request):
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1"):
+        return JSONResponse({"error": "local only"}, status_code=403)
+    return JSONResponse(orders.retry(request.path_params["order_id"]))
+
+
 async def health(_: Request):
     return JSONResponse({"ok": True, **fd.describe(), "live": deployer.live})
 
@@ -121,6 +127,7 @@ app = Starlette(routes=[
     Route("/webhooks/{product_id}", webhook, methods=["POST"]),
     Route("/products/{product_id}/health", product_health),
     Route("/health", health),
+    Route("/admin/retry/{order_id}", retry, methods=["POST"]),
 ], lifespan=lifespan)
 
 

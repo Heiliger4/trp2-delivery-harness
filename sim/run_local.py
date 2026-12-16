@@ -109,8 +109,8 @@ async def main():
             money = [(e["tool"], e["args"].get("order_id"), e["args"].get("amount")) for e in state["effects"] if e["tool"] in ("payments_refund", "payments_credit")]
             print("money", money)
             print("status", state["status"])
-            exp_money = sorted([("payments_refund", "HT-1001", 172.0), ("payments_refund", "HT-1002", 412.0), ("payments_credit", "HT-1007", 82.0),
-                                ("payments_refund", "HT-1009", 43.43), ("payments_refund", "HT-1011", 412.0)])
+            exp_money = sorted([("payments_refund", "HT-1001", 17200), ("payments_refund", "HT-1002", 41200), ("payments_credit", "HT-1007", 8200),
+                                ("payments_refund", "HT-1009", 4343), ("payments_refund", "HT-1011", 41200)])
             if sorted(money) != exp_money:
                 fails.append(f"money {sorted(money)} != {exp_money}")
             exp_status = {"T1": "solved", "T2": "solved", "T3": "waiting_on_customer", "T4": "solved", "T5": "solved", "T6": "waiting_on_customer",

@@ -147,7 +147,25 @@ class MCPClient:
             if isinstance(msg, dict):
                 msg = json.dumps(msg)
             raise ToolError(name, str(msg), parsed)
-        return parsed
+        return unwrap(name, parsed)
+
+
+def unwrap(name: str, parsed: Any) -> Any:
+    """Sim Hours answers {ok, data: {status, response, ...}, error}. Return the response; raise on an error status."""
+    if isinstance(parsed, dict) and "ok" in parsed and ("data" in parsed or "error" in parsed):
+        if parsed.get("ok") is False:
+            err = parsed.get("error")
+            raise ToolError(name, json.dumps(err) if isinstance(err, (dict, list)) else str(err), parsed)
+        data = parsed.get("data")
+        if isinstance(data, dict) and "status" in data and "response" in data:
+            resp = data.get("response")
+            if data.get("status") == "error" or (isinstance(resp, dict) and resp.get("error") and len(resp) <= 3):
+                code = resp.get("error") if isinstance(resp, dict) else resp
+                raise ToolError(name, str(code if not isinstance(code, dict) else json.dumps(code)), resp,
+                                status=503 if "unavailable" in str(code) else None)
+            return resp
+        return data if data is not None else parsed
+    return parsed
 
 
 class _SessionExpired(Exception):

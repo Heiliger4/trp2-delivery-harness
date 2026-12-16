@@ -37,6 +37,23 @@ BANK = [
     ("all", "What changes often (seasonal rules, limits), and how should the software treat requests opened before and after a change?"),
 ]
 
+# Simulated people answer by topic; short topical questions draw out each rule. Asked of everyone whose role matches.
+TOPICAL = [
+    ("lead", "Which tickets should come to your team?"), ("lead", "How do you measure success?"),
+    ("lead", "What counts as a safety incident or a legal threat?"), ("lead", "What about customers with many returns?"),
+    ("finance", "Which refunds need your approval?"), ("finance", "What is the approval limit exactly?"),
+    ("finance", "How are shipping fees and label fees handled?"), ("finance", "Can a refund exceed what was paid?"),
+    ("finance", "Where do refunds go?"), ("finance", "What about store credit?"),
+    ("support", "How do we handle late returns?"), ("support", "How should replies read?"), ("support", "What is the return window?"),
+    ("support", "How do we handle defective items?"), ("support", "What about final sale items?"), ("support", "What about gifts?"),
+    ("support", "What about kits and kit parts?"), ("support", "What if parts are missing?"),
+    ("support", "What if the customer gives no order number?"), ("support", "What about wrong items or items damaged on arrival?"),
+    ("it", "What errors should we expect?"), ("it", "How do approvals reach the app?"), ("it", "How should retries work?"),
+    ("it", "Are we in test mode?"), ("it", "What about duplicate events?"),
+]
+TOPIC_QS: dict = {}
+GENERIC = list(BANK)
+
 ROLE_KEYS = {
     "lead": ("head", "director", "manager", "owner", "vp", "chief", "operations", "lead of"),
     "finance": ("finance", "account", "controller", "billing", "payment", "treasur"),
@@ -46,7 +63,7 @@ ROLE_KEYS = {
 
 
 def role_tags(role: str) -> set[str]:
-    r = f" {role.lower()} "
+    r = f" {role.lower().replace('-', ' ').replace('_', ' ')} "
     tags = {"all"}
     for tag, keys in ROLE_KEYS.items():
         if any((f" {k} " in r) if k == "it" else (k in r) for k in keys):
@@ -87,19 +104,21 @@ class Discovery:
             f.write(json.dumps(rec) + "\n")
         return answer
 
-    async def run(self, view: dict, budget: int = 44, extra_questions: list[tuple[str, str]] | None = None) -> list[dict]:
+    async def run(self, view: dict, budget: int = 54, extra_questions: list[tuple[str, str]] | None = None) -> list[dict]:
         people = view_people(view)
         plans: dict[str, list[str]] = {}
         for p in people:
             tags = role_tags(p.get("role", "") + " " + p.get("name", ""))
-            plans[p["id"]] = [q for tag, q in BANK if tag in tags]
+            # the questions the scenario itself suggests for this person come first
+            seq = list(p.get("suggested") or []) + [q for tag, q in TOPICAL if tag in tags] + [q for tag, q in GENERIC if tag in tags]
+            plans[p["id"]] = list(dict.fromkeys(seq))
         for pid, q in extra_questions or []:
             plans.setdefault(pid, []).append(q)
         # Round-robin so every person is asked something even if the budget runs out.
         per_person = {p["id"]: p for p in people}
 
         async def ask_all(pid):
-            for q in plans[pid][: max(3, budget // max(1, len(people)) + 2)]:
+            for q in plans[pid][: max(3, budget // max(1, len(people)) + 4)]:
                 if self.asked >= budget:
                     break
                 await self.ask(per_person[pid], q)
@@ -134,13 +153,17 @@ class Discovery:
 
 def view_people(view: dict) -> list[dict]:
     people = view.get("people") or view.get("personas") or view.get("persons") or []
+    if not people and isinstance(view.get("data"), dict):
+        return view_people(view["data"])
     if isinstance(view.get("brief"), dict) and not people:
         people = view["brief"].get("people", [])
     out = []
     for p in people:
         if isinstance(p, dict):
             pid = p.get("id") or p.get("persona_id") or p.get("name")
-            out.append({"id": pid, "name": p.get("name", pid), "role": p.get("role", "") or p.get("title", "")})
+            name = p.get("name") or p.get("display_name") or pid
+            out.append({"id": pid, "name": name, "role": (p.get("role", "") or p.get("title", "")).replace("-", " ").replace("_", " "),
+                        "suggested": p.get("suggested_questions") or []})
     return out
 
 
