@@ -102,6 +102,8 @@ async def health(_: Request):
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
+    from . import llm
+    await llm.autoconfigure()
     await deployer.restore()
     relay_task = None
     if config.RELAY_URL and config.RELAY_KEY:

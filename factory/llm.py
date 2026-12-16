@@ -29,6 +29,45 @@ ROUTES = {
 }
 
 
+BUILDER_PREFS = ["claude-sonnet", "gpt-4.1", "gpt-4o", "claude", "gemini-2.5-pro", "gemini", "llama-3.3-70b", "gpt"]
+EXAMINER_PREFS = ["gpt-4.1", "gpt-4o", "gemini", "claude-haiku", "claude", "gpt"]
+
+
+async def autoconfigure() -> dict:
+    """In the sandbox nobody sets model names: list the gateway's models and route the builder and the examiner to
+    different families (a second opinion, not a copy). Explicit HARNESS_*_MODEL settings always win."""
+    if not MODEL_API_KEY or (ROUTES["implement"] and ROUTES["examine"]):
+        return ROUTES
+    names: list[str] = []
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            if MODEL_OPENAI_BASE_URL:
+                r = await c.get(MODEL_OPENAI_BASE_URL.rstrip("/") + "/models", headers={"Authorization": f"Bearer {MODEL_API_KEY}"})
+                if r.status_code == 200:
+                    names += [m.get("id", "") for m in r.json().get("data", [])]
+            if MODEL_ANTHROPIC_BASE_URL:
+                r = await c.get(MODEL_ANTHROPIC_BASE_URL.rstrip("/") + "/v1/models", headers={"x-api-key": MODEL_API_KEY, "anthropic-version": "2023-06-01"})
+                if r.status_code == 200:
+                    names += [m.get("id", "") for m in r.json().get("data", [])]
+    except Exception:
+        pass
+    def pick(prefs, avoid=""):
+        for p in prefs:
+            for n in names:
+                if p in n and (not avoid or avoid.split("-")[0] not in n):
+                    return n
+        return ""
+    if not names:  # no listing: fall back to well-known names on whichever API is offered
+        names = (["claude-sonnet-4-5", "claude-haiku-4-5"] if MODEL_ANTHROPIC_BASE_URL else []) + (["gpt-4.1-mini"] if MODEL_OPENAI_BASE_URL else [])
+    b = ROUTES["implement"] or pick(BUILDER_PREFS)
+    e = ROUTES["examine"] if (ROUTES["examine"] and ROUTES["examine"] != b) else (pick(EXAMINER_PREFS, avoid=b) or b)
+    for k in ("discovery", "analyse", "change", "implement"):
+        ROUTES[k] = ROUTES[k] or b
+    ROUTES["examine"] = e
+    ROUTES["autoconfigured_from"] = ", ".join(names[:20])
+    return ROUTES
+
+
 def available(stage: str = "analyse") -> bool:
     return bool(MODEL_API_KEY and ROUTES.get(stage) and (MODEL_OPENAI_BASE_URL or MODEL_ANTHROPIC_BASE_URL))
 

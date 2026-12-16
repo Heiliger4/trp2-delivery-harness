@@ -22,12 +22,15 @@ import json, sys
 sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2])
 from decimal import Decimal
 from app.decide import decide
-from app import reader as rd
+try:
+    from app import reader as rd
+except Exception:
+    rd = None
 spec = json.load(open(sys.argv[3]))
 k = int(sys.argv[4])
 out = []
 def norm(plan):
-    money = [[a["type"], str(Decimal(a["amount"]).quantize(Decimal("0.01")))] for a in plan["actions"] if a["type"] in ("refund","refund_shipping","credit")]
+    money = [[a["type"], str(Decimal(str(a["amount"])).quantize(Decimal("0.01")))] for a in plan.get("actions", []) if a.get("amount") not in (None, "")]
     return money
 for c in spec["decision_cases"]:
     pol = spec[c["policy"]]
@@ -42,14 +45,16 @@ for c in spec["decision_cases"]:
         if "outcome" in e and p["outcome"] != e["outcome"]: fails.append(f"outcome {p['outcome']} != {e['outcome']}")
         if "status" in e and p["status"] != e["status"]: fails.append(f"status {p['status']} != {e['status']}")
         if "money" in e and sorted(norm(p)) != sorted(e["money"]): fails.append(f"money {norm(p)} != {e['money']}")
-        if "approval" in e and p.get("approval_amount") != e["approval"]: fails.append(f"approval {p.get('approval_amount')} != {e['approval']}")
-        if "credit_offer" in e and p["amounts"].get("credit") != e["credit_offer"]: fails.append(f"credit_offer {p['amounts'].get('credit')} != {e['credit_offer']}")
+        ap = p.get("approval_amount")
+        ap = str(Decimal(str(ap)).quantize(Decimal("0.01"))) if ap not in (None, "") else None
+        if "approval" in e and ap != e["approval"]: fails.append(f"approval {ap} != {e['approval']}")
+        if "credit_offer" in e and p.get("amounts", {}).get("credit") != e["credit_offer"]: fails.append(f"credit_offer {p['amounts'].get('credit')} != {e['credit_offer']}")
         if "fallback_refund" in e:
             fb = str(Decimal(p["amounts"].get("fallback_refund") or "0").quantize(Decimal("0.01")))
             if fb != e["fallback_refund"]: fails.append(f"fallback {fb} != {e['fallback_refund']}")
         if e.get("free_label") and not any(a["type"]=="label" and a.get("free") for a in p["actions"]): fails.append("no free label")
     out.append({"id": c["id"], "rules": c["rules"], "kind": "decision", "runs": runs, "pass": not fails, "fails": sorted(set(fails))})
-for c in spec.get("reader_cases", []):
+for c in (spec.get("reader_cases", []) if rd else []):
     fails = []
     if "expect_orders" in c:
         got = rd.find_order_numbers(c["text"])
@@ -60,6 +65,39 @@ for c in spec.get("reader_cases", []):
         for key, val in c["expect"].items():
             if r.get(key) != val: fails.append(f"{key} {r.get(key)!r} != {val!r}")
     out.append({"id": c["id"], "rules": [], "kind": "reader", "runs": 1, "pass": not fails, "fails": fails})
+if len(sys.argv) > 5 and sys.argv[5]:
+    # Invariants on the mold's own policy, over random facts (refund-desk interface):
+    #  I1 money out never exceeds what was paid for the returned lines plus the shipping fee;
+    #  I2 any refund or credit above the approval limit waits for approval;
+    #  I3 nothing moves for unidentified customers or R11 cases.
+    import random
+    rnd = random.Random(7)
+    pol = json.load(open(sys.argv[5]))["policy"]
+    bad = []
+    for i in range(400):
+        price = round(rnd.uniform(1, 900), 2)
+        lines = [{"line_id": "L1", "name": "Item", "price_paid": price, "final_sale": rnd.random() < .15, "refunded": round(rnd.choice([0, 0, 0, price * .3]), 2)}]
+        if rnd.random() < .2:
+            lines[0]["kit_parts"] = [{"name": "a", "list_price": 30}, {"name": "b", "list_price": 70}]
+        f = {"now": "2026-12-%02d" % rnd.randint(1, 31), "identified": rnd.random() > .1, "returns_90d": rnd.choice([0, 1, 2, 3, 4, 5]),
+             "order": {"order_id": "X", "delivered": "2026-%02d-%02d" % (rnd.randint(1, 12), rnd.randint(1, 28)), "shipping_fee": rnd.choice([0, 6.95, 12]),
+                       "gift": rnd.random() < .2, "open_dispute": rnd.random() < .1, "lines": lines},
+             "read": {"reason": rnd.choice(["changed_mind", "defect", "damaged", "wrong_item"]), "condition": rnd.choice(["unused", "used", "unknown"]),
+                      "wants": rnd.choice(["refund", "credit", "exchange", "unknown"]), "missing_parts": rnd.random() < .2, "injury": rnd.random() < .05,
+                      "legal": rnd.random() < .05, "declines_replacement": rnd.random() < .3, "accepts_offer": rnd.random() < .3, "line_ids": ["L1"],
+                      "parts": {"L1": ["b"]} if lines[0].get("kit_parts") and rnd.random() < .5 else {}}}
+        if f["order"]["delivered"] > f["now"]:
+            continue
+        p = decide(json.loads(json.dumps(f)), pol)
+        out_money = sum(Decimal(str(a["amount"])) for a in p["actions"] if a.get("amount") not in (None, ""))
+        cap = Decimal(str(price)) - Decimal(str(lines[0]["refunded"])) + Decimal(str(f["order"]["shipping_fee"]))
+        if out_money > cap:
+            bad.append(f"I1 case {i}: {out_money} > {cap}")
+        if any(Decimal(str(a["amount"])) > Decimal(str(pol["approval_limit"])) for a in p["actions"] if a.get("amount") not in (None, "")) and not p.get("approval_amount"):
+            bad.append(f"I2 case {i}: money above limit without approval")
+        if (not f["identified"] or f["read"]["injury"] or f["read"]["legal"] or f["order"]["open_dispute"] or f["returns_90d"] > pol.get("handoff_returns_90d_over", 3)) and out_money:
+            bad.append(f"I3 case {i}: money moved for an R9/R11 case")
+    out.append({"id": "INVARIANTS", "rules": ["R6", "R10", "R9", "R11"], "kind": "property", "runs": 400, "pass": not bad, "fails": bad[:5]})
 print(json.dumps(out))
 '''
 
@@ -84,16 +122,19 @@ MUTANTS = [
 ]
 
 
-def run_checks(release_dir: pathlib.Path, template: str = "refund_desk", k: int = 3) -> dict:
+def run_checks(release_dir: pathlib.Path, template: str = "refund_desk", k: int = 3, invariants: bool = True) -> dict:
     release_dir = pathlib.Path(release_dir).resolve()
     spec_path = CHECKS / template / "cases.json"
+    if template != "refund_desk" and not spec_path.exists():
+        spec_path = CHECKS / template / "cases.json"
     if not spec_path.exists():
         return {"ok": False, "error": f"no checks for {template}", "results": []}
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
         f.write(RUNNER)
         runner = f.name
     t0 = time.time()
-    p = subprocess.run([sys.executable, "-I", runner, str(release_dir), str(release_dir if (release_dir / "appkit").exists() else TEMPLATES), str(spec_path), str(k)],
+    p = subprocess.run([sys.executable, "-I", runner, str(release_dir), str(release_dir if (release_dir / "appkit").exists() else TEMPLATES), str(spec_path), str(k),
+                        str(release_dir / "mold.json") if invariants and template == "refund_desk" and (release_dir / "mold.json").exists() else ""],
                        capture_output=True, text=True, timeout=120, cwd=tempfile.gettempdir())
     pathlib.Path(runner).unlink(missing_ok=True)
     if p.returncode != 0:

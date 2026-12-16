@@ -46,7 +46,7 @@ class FrontDoor:
         return {"contract_version": "1", "name": HARNESS_NAME, "version": HARNESS_VERSION,
                 "repo_url": os.environ.get("HARNESS_REPO_URL", ""),
                 "harnesses": ["question-bank", "mold-builder", "template-instantiate", "examiner-gate", "local-process"],
-                "models": sorted({m for m in llm.ROUTES.values() if m}) or ["none (rules only)"]}
+                "models": sorted({m for k, m in llm.ROUTES.items() if m and k != "autoconfigured_from"}) or ["none (rules only)"]}
 
     async def call_tool(self, name: str, args: dict) -> dict:
         args = args or {}

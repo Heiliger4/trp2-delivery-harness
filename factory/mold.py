@@ -154,24 +154,27 @@ def apply_change(mold: dict, patch: dict, version: str, effective_from: str, ord
 
 def render_md(m: dict) -> str:
     out = [f"# Mold: {m['product_id']}", "", f"Client: {m.get('client')}. Template: `{m['template']}`. "
-           f"Policy version {m['policy']['version']}.", "", "## Request", "", m.get("request") or "", "",
+           f"Policy version {(m.get('policy') or {}).get('version')}.", "", "## Request", "", m.get("request") or "", "",
            "## Rules (as the client's people stated them)", ""]
     for r in m.get("rules") or []:
-        out.append(f"- **{r['id']}** {r['text']} _(source: {r['source']})_")
+        r = r if isinstance(r, dict) else {"id": "?", "text": str(r)}
+        dflt = " **default**" + (f" ({r.get('reason')})" if r.get("reason") else "") if r.get("default") else ""
+        out.append(f"- **{r.get('id')}** {r.get('text')} _(source: {r.get('source', '?')})_{dflt}")
     if not m.get("rules"):
         out.append("- None quoted with rule numbers; see the parameters and the conversation log.")
     out += ["", "## Parameters", "", "| Parameter | Value | Source | Default? |", "|---|---|---|---|"]
-    for k, v in m["param_sources"].items():
-        src = v["source"] + (f" — reason: {v['reason']}" if v.get("reason") else "")
-        out.append(f"| `{k}` | `{json.dumps(v['value'])}` | {src} | {'**default**' if v.get('default') else 'confirmed'} |")
+    for k, v in (m.get("param_sources") or {}).items():
+        v = v if isinstance(v, dict) else {"value": v, "source": "?"}
+        src = str(v.get("source", "?")) + (f" — reason: {v['reason']}" if v.get("reason") else "")
+        out.append(f"| `{k}` | `{json.dumps(v.get('value', (m.get('policy') or {}).get(k)), default=str)}` | {src} | {'**default**' if v.get('default') else 'confirmed'} |")
     out += ["", "## Decisions", ""]
-    for d in m["decisions"]:
-        out.append(f"- {d['decision']} **Why:** {d['reason']}")
+    for d in m.get("decisions") or []:
+        out.append(f"- {d.get('decision')} **Why:** {d.get('reason')}" if isinstance(d, dict) else f"- {d}")
     out += ["", "## Defaults to confirm with the client", ""]
-    for d in m["defaults"]:
+    for d in m.get("defaults") or []:
         out.append(f"- `{d['param']}` = `{json.dumps(d['value'])}`: {d.get('reason', '')}")
     out += ["", "## Services", "", ", ".join(f"`{s}`" for s in m.get("services") or []), "", "## Success", "",
-            f"{m['success']['measure']} (source: {m['success']['source']})", "", "## Changes", ""]
+            f"{(m.get('success') or {}).get('measure')} (source: {(m.get('success') or {}).get('source')})", "", "## Changes", ""]
     for c in m.get("changes") or []:
         out.append(f"- v{c['version']} from {c['effective_from']} (order {c['order_id']}, read by {c['read_by']}): `{json.dumps(c['patch'])}`")
     out += ["", f"Conversation log: `{m.get('conversation_log')}`"]

@@ -1,0 +1,9 @@
+.venv
+var
+products
+ledger
+conversations
+deliveries
+runs
+gate
+**/__pycache__

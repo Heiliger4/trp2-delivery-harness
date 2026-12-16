@@ -144,6 +144,7 @@ class Orders:
                    llm.ROUTES.get("discovery") or "none", run_id, order_id) as s:
             view = await world.call("view", {})
             (RECORDS / "runs" / f"{run_id}-view.json").write_text(json.dumps(view, indent=1, default=str))
+            tools: dict = {}
             try:
                 tools = await world.list_tools()
                 services = sorted(t for t in tools if t not in ("view", "ask_person", "mark_build_complete", "report_change_live", "practice_reset"))
@@ -160,20 +161,24 @@ class Orders:
         repo = ProductRepo(product_id).ensure(f"{o.get('client_name')}: {o.get('request_text', '')[:200]}")
         issue = repo.open_issue(f"Build {template.replace('_', ' ')} for {o.get('client_name')} (order {order_id})",
                                 f"Request:\n\n> {o.get('request_text')}\n\nRun: {run_id}", ["build"])
-        with Stage(product_id, "analyse", "mold-builder", "none", run_id, order_id) as s:
-            params = discovery.extract_params(d.qa)
-            rules = discovery.rules_from_answers(d.qa)
-            m = moldlib.build_refund_mold(product_id, o, view if isinstance(view, dict) else {}, d.qa, params, rules, services)
-            m["template"] = template
-            (repo.path / "mold.json").write_text(json.dumps(m, indent=1))
-            (repo.path / "MOLD.md").write_text(moldlib.render_md(m))
-            convo = repo.path / "conversations"
-            convo.mkdir(exist_ok=True)
-            shutil.copy(d.log_path, convo / d.log_path.name)
-            s.commit = repo.commit(f"Mold v1 from discovery ({d.asked} questions)", issue, run_id, s.id)
-            s.notes = f"{len(params)} parameters confirmed by people, {len(m['defaults'])} defaults"
-        version = self.next_version(repo)
-        sha = await self.build_and_release(o, product_id, repo, m, version, issue, initial=True)
+        convo = repo.path / "conversations"
+        convo.mkdir(exist_ok=True)
+        shutil.copy(d.log_path, convo / d.log_path.name)
+        if template == "refund_desk":
+            with Stage(product_id, "analyse", "mold-builder", "none", run_id, order_id) as s:
+                params = discovery.extract_params(d.qa)
+                rules = discovery.rules_from_answers(d.qa)
+                m = moldlib.build_refund_mold(product_id, o, view if isinstance(view, dict) else {}, d.qa, params, rules, services)
+                m["template"] = template
+                (repo.path / "mold.json").write_text(json.dumps(m, indent=1))
+                (repo.path / "MOLD.md").write_text(moldlib.render_md(m))
+                s.commit = repo.commit(f"Mold v1 from discovery ({d.asked} questions)", issue, run_id, s.id)
+                s.notes = f"{len(params)} parameters confirmed by people, {len(m['defaults'])} defaults"
+            version = self.next_version(repo)
+            sha = await self.build_and_release(o, product_id, repo, m, version, issue, initial=True)
+        else:
+            m, version, sha = await self.build_generic(o, product_id, repo, issue, view, d, tools if services else {}, services)
+            template = m.get("template", template)
         if not sha:
             return
         # Release record -> Sim Hours starts the shift
@@ -195,16 +200,27 @@ class Orders:
         await world.close()
         asyncio.create_task(self.mutation_record(product_id, version))
 
-    async def build_and_release(self, o, product_id, repo: ProductRepo, m: dict, version: str, issue: int, initial: bool) -> str | None:
+    async def build_and_release(self, o, product_id, repo: ProductRepo, m: dict, version: str, issue: int, initial: bool,
+                                app_files: dict | None = None, checks: str | None = None, harness: str = "template-instantiate",
+                                model: str = "none", usage=None, ungated: bool = False, final: bool = True) -> str | None:
         order_id, run_id = o["order_id"], o.get("run_id") or "local"
         template = m.get("template", "refund_desk")
+        checks = checks or ("refund_desk" if template == "refund_desk" else product_id)
         self.set_state(order_id, "building", "implement")
-        with Stage(product_id, "implement", "template-instantiate", "none", run_id, order_id, version=version) as s:
+        with Stage(product_id, "implement", harness, model, run_id, order_id, version=version) as s:
+            if usage is not None:
+                s.tokens_in, s.tokens_out, s.cost = usage.tokens_in, usage.tokens_out, usage.cost
             src = TEMPLATES / template
             if not src.exists():
                 src = TEMPLATES / "refund_desk"
             shutil.rmtree(repo.path / "app", ignore_errors=True)
-            shutil.copytree(src / "app", repo.path / "app", ignore=shutil.ignore_patterns("__pycache__"))
+            if app_files:
+                (repo.path / "app").mkdir()
+                (repo.path / "app" / "__init__.py").write_text("")
+                for rel_path, body in app_files.items():
+                    (repo.path / rel_path).write_text(body)
+            else:
+                shutil.copytree(src / "app", repo.path / "app", ignore=shutil.ignore_patterns("__pycache__"))
             shutil.rmtree(repo.path / "appkit", ignore_errors=True)
             shutil.copytree(TEMPLATES / "appkit", repo.path / "appkit", ignore=shutil.ignore_patterns("__pycache__"))
             m["policy"]["version"] = version
@@ -224,19 +240,28 @@ class Orders:
         shutil.rmtree(rel, ignore_errors=True)
         repo.export(sha, rel)
         with Stage(product_id, "evaluate", "examiner-gate", "none (holdout cases)", run_id, order_id, version=version, commit_tested=sha) as s:
-            res = examiner.run_checks(rel, "refund_desk" if template == "refund_desk" else template, k=3)
-            gate = {"product_id": product_id, "version": version, "commit": sha, "run_id": run_id, "order_id": order_id,
+            if ungated:
+                res = {"ok": True, "passed": 0, "total": 0, "k": 0, "results": [], "ungated": True}
+            else:
+                res = examiner.run_checks(rel, checks, k=3)
+            gate = {"product_id": product_id, "version": version, "commit": sha, "run_id": run_id, "order_id": order_id, "checks": checks,
                     "passed": res.get("passed"), "total": res.get("total"), "k": res.get("k"), "ok": res["ok"],
                     "failures": [r for r in res.get("results", []) if not r["pass"]], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
             gdir = RECORDS / "gate"
             gdir.mkdir(exist_ok=True)
             with (gdir / "gate.jsonl").open("a") as f:
                 f.write(json.dumps(gate) + "\n")
-            s.outcome = "pass" if res["ok"] else f"fail ({res.get('passed')}/{res.get('total')})"
+            s.outcome = ("released UNGATED (fallback)" if ungated else "pass") if res["ok"] else f"fail ({res.get('passed')}/{res.get('total')})"
+            gate["ungated"] = ungated
             s.commit = sha
         if not res["ok"]:
-            repo.open_issue(f"Gate failed for {version}", json.dumps(gate["failures"], indent=1)[:5000], ["gate"])
-            self.set_state(order_id, "failed", "evaluate", f"gate failed: {res.get('error', '')[:200]} {gate['failures'][:3]}")
+            # The issue names rules and aspects only: the builder must not read the holdout cases.
+            repo.open_issue(f"Gate failed for {version}", "\n".join(f"- {r['id'] if checks == 'refund_desk' else 'check'} "
+                            f"(rules {', '.join(r['rules'])}): wrong {', '.join(sorted({f.split()[0] for f in r['fails']}))}"
+                            for r in gate["failures"])[:5000] or res.get("error", "")[:2000], ["gate"])
+            self.last_gate = res
+            if final:
+                self.set_state(order_id, "failed", "evaluate", f"gate failed: {res.get('error', '')[:200]}")
             return None
         repo.tag(version)
         push = repo.push()
@@ -247,6 +272,70 @@ class Orders:
             s.commit = sha
             s.notes = f"port {v.port}; switched from {rec['from']}; {push}"
         return sha
+
+    async def build_generic(self, o, product_id, repo: ProductRepo, issue: int, view, d, tools: dict, services: list):
+        """No template fits: the builder model writes the mold and the code, the examiner model writes the checks."""
+        from . import builder
+        order_id, run_id = o["order_id"], o.get("run_id") or "local"
+        m = None
+        if llm.available("analyse"):
+            with Stage(product_id, "analyse", "mold-writer", llm.ROUTES["analyse"], run_id, order_id) as s:
+                u = llm.Usage()
+                try:
+                    m = await builder.analyse(view if isinstance(view, dict) else {"brief": view}, d.qa, tools, o, u)
+                except Exception as e:
+                    s.outcome = f"error: {e!r}"[:200]
+                s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
+        if m is None:  # model-free mold: rules quoted by people and parameters read by patterns
+            params = discovery.extract_params(d.qa)
+            m = {"rules": discovery.rules_from_answers(d.qa), "policy": {k: v["value"] for k, v in params.items()},
+                 "param_sources": params, "decisions": [{"decision": "No builder model: guarded fallback app.",
+                                                          "reason": "The harness had no model to write the mold and code."}]}
+        m.update(product_id=product_id, client=o.get("client_name"), request=o.get("request_text"), order_id=order_id,
+                 conversation_log=f"conversations/{product_id}/{order_id}.jsonl", questions_asked=len(d.qa), services=services,
+                 mold_version=1, template="generic_desk", changes=[])
+        m.setdefault("policy", {})
+        m["policy"]["version"] = "pending"
+        m["policy_history"] = [{"version": "pending", "effective_from": None, "params": m["policy"], "order_id": order_id}]
+        m.setdefault("param_sources", {})
+        m["defaults"] = [{"param": k, **v} for k, v in m["param_sources"].items() if isinstance(v, dict) and v.get("default")]
+        m.setdefault("decisions", [])
+        m.setdefault("success", {"measure": "see request", "source": "request"})
+        (repo.path / "mold.json").write_text(json.dumps(m, indent=1))
+        (repo.path / "MOLD.md").write_text(moldlib.render_md(m))
+        repo.commit(f"Mold v1 from discovery ({len(d.qa)} questions)", issue, run_id, "")
+        version = self.next_version(repo)
+        if llm.available("implement") and llm.available("examine"):
+            with Stage(product_id, "examine", "examiner", llm.ROUTES["examine"], run_id, order_id) as s:
+                u = llm.Usage()
+                try:
+                    await builder.examine(product_id, m, u)
+                    examined = True
+                except Exception as e:
+                    s.outcome = f"error: {e!r}"[:200]
+                    examined = False
+                s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
+            feedback = ""
+            for attempt in range(3 if examined else 0):
+                self.check_kill()
+                u = llm.Usage()
+                try:
+                    files = await builder.implement(m, tools, u, feedback)
+                except Exception as e:
+                    feedback = f"- the code did not load: {e!r}"[:300]
+                    continue
+                sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, app_files=files,
+                                                   harness="model-builder", model=llm.ROUTES["implement"], usage=u, final=False)
+                if sha:
+                    return m, version, sha
+                feedback = builder.feedback_from(getattr(self, "last_gate", {}).get("results", []))
+        # Fallback: the guarded agent (or keep-for-a-person when there is no model at all). Disclosed as ungated.
+        m["template"] = "generic_agent"
+        m["decisions"].append({"decision": "Released the guarded-agent fallback without passing holdout checks.",
+                               "reason": "No model-built version passed the gate in three tries (or no builder model was set)."})
+        sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, harness="template-instantiate",
+                                           ungated=True)
+        return m, version, sha
 
     def record_release(self, product_id, version, sha, run_id, order_id, what):
         with (RECORDS / "releases.jsonl").open("a") as f:

@@ -44,8 +44,11 @@ class ProductRepo:
             self._github_create(description)
         elif GIT_REMOTE and not self.url:
             remote = GIT_REMOTE.rstrip("/")
-            self.url = remote if remote.endswith(".git") or "{product}" not in remote else remote.replace("{product}", self.product_id)
-            if "{product}" not in GIT_REMOTE and not remote.endswith(".git"):
+            if "{product}" in remote:
+                self.url = remote.replace("{product}", self.product_id)
+            elif remote.endswith(".git"):
+                self.url = remote
+            else:
                 self.url = f"{remote}/{self.product_id}.git"
             git(self.path, "remote", "remove", "origin", check=False)
             git(self.path, "remote", "add", "origin", self.url)
@@ -114,7 +117,13 @@ class ProductRepo:
         if not self.url:
             return "local-only"
         try:
-            git(self.path, "push", "-q", "-u", "origin", "main", "--tags", "--force-with-lease")
+            if GIT_REMOTE and not GITHUB_TOKEN and "{product}" not in GIT_REMOTE and GIT_REMOTE.rstrip("/").endswith(".git"):
+                # one shared remote: each product on its own branch, tags prefixed with the product id
+                tags = [t for t in git(self.path, "tag", "--list", "v*").split() if t]
+                git(self.path, "push", "-q", "-f", "origin", f"main:refs/heads/{self.product_id}",
+                    *[f"refs/tags/{t}:refs/tags/{self.product_id}-{t}" for t in tags])
+            else:
+                git(self.path, "push", "-q", "-f", "-u", "origin", "main", "--tags")
             return "pushed"
         except Exception as e:
             return f"push failed: {e}"[:300]

@@ -163,7 +163,13 @@ EXTRACTORS = [
 ]
 
 
+BOUNDS = {"approval_limit": (10, 100000), "refund_window_days": (3, 365), "late_window_max_days": (7, 730),
+          "label_fee": (0, 100), "incomplete_deduction_pct": (1, 90), "defect_cover_days": (30, 3650),
+          "handoff_returns_90d_over": (1, 50)}
+
+
 def extract_params(qa: list[dict]) -> dict:
+    """Numbers read from answers, kept only inside plausible bounds (outside them the default stays, marked)."""
     found: dict = {}
     for x in qa:
         a = x["answer"]
@@ -175,7 +181,11 @@ def extract_params(qa: list[dict]) -> dict:
                 val = next((g for g in m.groups() if g), None)
                 if val:
                     try:
-                        found[name] = {"value": conv(val), "source": f"{x['persona']} ({x['persona_id']}): \"{_excerpt(a, m)}\"",
+                        cv = conv(val)
+                        lo, hi = BOUNDS.get(name, (None, None))
+                        if lo is not None and not (lo <= cv <= hi):
+                            continue
+                        found[name] = {"value": cv, "source": f"{x['persona']} ({x['persona_id']}): \"{_excerpt(a, m)}\"",
                                        "default": False}
                     except Exception:
                         pass
