@@ -30,6 +30,8 @@ def norm_order(o: dict) -> dict:
     """The world's order (amounts in cents; the shipping fee is the line SHIP) as the policy reads it (dollars)."""
     o = o.get("order", o) if isinstance(o, dict) else {}
     raw_lines = g(o, "lines", "line_items", "items", default=[]) or []
+    if isinstance(raw_lines, dict):  # Sim Hours keys lines by line id
+        raw_lines = [{"line_id": k, **v} if isinstance(v, dict) else {"line_id": k} for k, v in raw_lines.items()]
     # Sim Hours' payments service states amounts in cents. Set ORDER_AMOUNTS=dollars to read plain dollars.
     import os
     div = 1.0 if os.environ.get("ORDER_AMOUNTS") == "dollars" else 100.0
@@ -48,7 +50,9 @@ def norm_order(o: dict) -> dict:
         if lid.upper() == "SHIP" or str(g(l, "sku", default="")).upper() == "SHIP":
             shipping = paid
             continue
-        kit = g(l, "kit_parts", "kit", "parts", "components", default=[]) or []
+        kit = l.get("parts") or l.get("kit_parts") or l.get("kit") or l.get("components") or []
+        if isinstance(kit, dict):
+            kit = [{"name": k, **v} if isinstance(v, dict) else {"name": k, "list_price": v} for k, v in kit.items()]
         if isinstance(kit, dict):
             kit = [{"name": k, "list_price": v} for k, v in kit.items()]
         refunded = amt(l, "refunded", "amount_refunded", "already_refunded") + amt(l, "credited")

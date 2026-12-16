@@ -102,6 +102,13 @@ async def retry(request: Request):
     return JSONResponse(orders.retry(request.path_params["order_id"]))
 
 
+async def hotfix(request: Request):
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1"):
+        return JSONResponse({"error": "local only"}, status_code=403)
+    body = await request.json()
+    return JSONResponse(await orders.hotfix(request.path_params["product_id"], body.get("reason", "operator hotfix")))
+
+
 async def health(_: Request):
     return JSONResponse({"ok": True, **fd.describe(), "live": deployer.live})
 
@@ -111,6 +118,9 @@ async def lifespan(app):
     from . import llm
     await llm.autoconfigure()
     await deployer.restore()
+    if orders.orders:  # keep logging deliveries under the open run after a restart
+        last = max(orders.orders.values(), key=lambda o: o.get("received_at", 0))
+        traffic.run_id = last.get("run_id") or ""
     relay_task = None
     if config.RELAY_URL and config.RELAY_KEY:
         from .relay import Relay
@@ -128,6 +138,7 @@ app = Starlette(routes=[
     Route("/products/{product_id}/health", product_health),
     Route("/health", health),
     Route("/admin/retry/{order_id}", retry, methods=["POST"]),
+    Route("/admin/hotfix/{product_id}", hotfix, methods=["POST"]),
 ], lifespan=lifespan)
 
 

@@ -107,6 +107,31 @@ class Orders:
         self.tasks[order_id] = asyncio.create_task(self._guard(order_id, coro))
         return {"ok": True, "state": "queued"}
 
+    async def hotfix(self, product_id: str, reason: str) -> dict:
+        """Operator hotfix: rebuild the live product from its mold with the current template, gate it, run it beside the
+        live version and switch. Not a client change order, so nothing is reported to Sim Hours as a change."""
+        p = self.products.get(product_id)
+        if not p:
+            return {"ok": False, "error": "unknown product"}
+        o = self.orders[p["order_id"]]
+        repo = ProductRepo(product_id).ensure()
+        m = json.loads((repo.path / "mold.json").read_text())
+        issue = repo.open_issue(f"Hotfix: {reason[:80]}", f"{reason}\n\nRun: {o.get('run_id')}", ["hotfix"])
+        version = self.next_version(repo).rsplit(".", 2)
+        version = f"{version[0]}.{version[1]}.0"
+        cur = p["live"].split(".")
+        version = f"{cur[0]}.{cur[1]}.{int(cur[2]) + 1}"
+        m["policy_history"][-1]["version"] = version
+        sha = await self.build_and_release({**o, "order_id": p["order_id"]}, product_id, repo, m, version, issue, initial=False, final=False)
+        if not sha:
+            return {"ok": False, "error": "gate failed", "gate": getattr(self, "last_gate", {}).get("results", [])[:5]}
+        p["live"] = version
+        self.record_release(product_id, version, sha, o.get("run_id"), p["order_id"], f"hotfix: {reason}")
+        self.orders[p["order_id"]]["state"] = "live"
+        self.save()
+        repo.close_issue(issue, f"Released {version} at {sha[:10]}.")
+        return {"ok": True, "version": version, "commit": sha}
+
     def status(self, order_id: str) -> dict:
         o = self.orders.get(order_id)
         if not o:
