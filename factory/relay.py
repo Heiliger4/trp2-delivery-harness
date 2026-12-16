@@ -106,6 +106,17 @@ class Relay:
             return
         self.handling.add(mid)
         try:
+            quick = kind in ("health", "probe") or item.get("tool") in ("describe", "order_status", "submit_order")
+            if quick:
+                # Short deadlines (5-10 s): answer at once, without a separate claim round trip on a slow relay.
+                out = await self.handle(kind, item)
+                if await self.reply(mid, out, quiet=True):
+                    self.answered[mid] = out
+                    return
+                await asyncio.wait_for(self.client.call("endpoint_inbox_ack", {"message_id": mid}, timeout=15), timeout=20)
+                self.answered[mid] = out
+                await self.reply(mid, out)
+                return
             # Claim and work at the same time: on a slow relay, ack then work then reply misses short deadlines.
             ack = asyncio.create_task(asyncio.wait_for(self.client.call("endpoint_inbox_ack", {"message_id": mid}, timeout=15), timeout=20))
             out = await self.handle(kind, item)
@@ -172,13 +183,21 @@ class Relay:
             _log({"event": "handle_error", "kind": kind, "error": repr(e), "tb": traceback.format_exc()[-1500:]})
             return {"error": repr(e)[:2000]}
 
-    async def reply(self, mid: str, out: dict):
+    async def reply(self, mid: str, out: dict, quiet: bool = False) -> bool:
         args = {"message_id": mid, **out}
+        if quiet:  # one try; the caller falls back to claim-then-reply if the relay wants a claim first
+            try:
+                await asyncio.wait_for(self.client.call("endpoint_reply", args, timeout=20), timeout=25)
+                _log({"event": "replied", "message_id": mid, "out": out, "unclaimed": True})
+                return True
+            except Exception as e:
+                _log({"event": "reply_needs_claim", "message_id": mid, "error": repr(e)[:200]})
+                return False
         for attempt in range(4):
             try:
                 await asyncio.wait_for(self.client.call("endpoint_reply", args, timeout=20), timeout=25)
                 _log({"event": "replied", "message_id": mid, "out": out})
-                return
+                return True
             except Exception as e:
                 _log({"event": "reply_error", "message_id": mid, "attempt": attempt, "error": repr(e)})
                 await asyncio.sleep(1 + attempt)
