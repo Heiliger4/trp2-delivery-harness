@@ -31,12 +31,17 @@ class Traffic:
         self.run_id = ""
         self.default_deadline = 120.0
 
+    def _key(self, rid):
+        return f"{self.run_id}:{rid}"  # request ids repeat across runs of one scenario
+
     def _get(self, rid):
+        rid = self._key(rid)
         with self.lock:
             row = self.db.execute("SELECT result FROM d WHERE request_id=?", (rid,)).fetchone()
         return json.loads(row[0]) if row else None
 
     def _put(self, rid, result):
+        rid = self._key(rid)
         with self.lock:
             self.db.execute("INSERT OR REPLACE INTO d VALUES (?,?,?)", (rid, json.dumps(result), time.time()))
 
@@ -56,10 +61,10 @@ class Traffic:
         prior = self._get(rid)
         if prior:
             return prior
-        if rid in self.inflight:
-            return await asyncio.shield(self.inflight[rid])
+        if self._key(rid) in self.inflight:
+            return await asyncio.shield(self.inflight[self._key(rid)])
         fut = asyncio.get_running_loop().create_future()
-        self.inflight[rid] = fut
+        self.inflight[self._key(rid)] = fut
         try:
             result = await self._route(args)
             fut.set_result(result)
@@ -68,7 +73,7 @@ class Traffic:
             fut.set_exception(e)
             raise
         finally:
-            self.inflight.pop(rid, None)
+            self.inflight.pop(self._key(rid), None)
 
     async def _route(self, args: dict) -> dict:
         t0 = time.time()

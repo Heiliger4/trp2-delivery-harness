@@ -68,7 +68,11 @@ class Orders:
         order_id = str(args.get("order_id") or "")
         if not order_id:
             return {"accepted": False, "message": "order_id is required"}
-        if order_id in self.orders:  # the same order_id twice is one order, with the same answer
+        prev = self.orders.get(order_id)
+        if prev and args.get("run_id") and prev.get("run_id") and prev["run_id"] != args["run_id"]:
+            # a new run reuses the scenario's order ids: keep the old one under its run and take this one fresh
+            self.orders[f"{prev['run_id']}:{order_id}"] = self.orders.pop(order_id)
+        if order_id in self.orders:  # the same order_id twice in one run is one order, with the same answer
             o = self.orders[order_id]
             return o.get("response") or {"accepted": True, "product_id": o.get("product_id"), "message": f"{o.get('kind')} order accepted"}
         if KILL_SWITCH.exists():
