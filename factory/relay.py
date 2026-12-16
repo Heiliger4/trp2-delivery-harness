@@ -115,11 +115,21 @@ class Relay:
             if kind == "health":
                 return {"output": self.fd.describe()}
             if kind == "webhook":
-                ev = _first(item, "event", "body", "payload", "data", default={})
+                # Real items carry {message_id, kind, tool, args, deadline_ms, ...}; a webhook's event may sit in
+                # args directly ({type, timestamp, data}) or in args.body (raw JSON) with headers beside it.
+                ev = _first(item, "event", "args", "body", "payload", "data", default={})
                 if isinstance(ev, str):
                     ev = json.loads(ev)
-                if "type" not in ev and isinstance(item.get("payload"), dict):
-                    ev = item["payload"]
+                for _ in range(2):
+                    if isinstance(ev, dict) and "type" not in ev:
+                        inner = _first(ev, "body", "event", "payload", "raw_body", default=None)
+                        if isinstance(inner, str):
+                            try:
+                                inner = json.loads(inner)
+                            except Exception:
+                                inner = None
+                        if isinstance(inner, dict):
+                            ev = inner
                 product = _first(item, "product_id", default=None) or _first(ev, "product_id", default=None)
                 return {"output": await self.fd.webhook(product, ev)}
             # call / probe
@@ -130,6 +140,10 @@ class Relay:
             args = _first(call, "arguments", "input", "args", "params", default={}) or {}
             if isinstance(args, str):
                 args = json.loads(args)
+            if name == "deliver" and item.get("deadline_ms"):
+                # the item's own deadline, so the traffic channel answers in time even if the scenario's differs from 120 s
+                left = item["deadline_ms"] / 1000 - time.time()
+                args = {**args, "_deadline_s": max(10.0, min(left, 300.0))}
             if not name:
                 return {"output": self.fd.describe()}
             return {"output": await self.fd.call_tool(name, args)}

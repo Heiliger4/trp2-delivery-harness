@@ -19,7 +19,7 @@ S = lambda **p: {"type": "object", "properties": {k: {"type": v} for k, v in p.i
 TOOLS = {
     "view": S(), "ask_person": S(persona_id="string", question="string"),
     "mark_build_complete": S(order_id="string", release="object"), "report_change_live": S(order_id="string", version="string", commit_sha="string"),
-    "practice_reset": S(),
+    "practice_reset": S(), "policy_list_pages": S(), "policy_get_page": {**S(page_id="string"), "required": ["page_id"]},
     "helpdesk_get_ticket": S(ticket_id="string"), "helpdesk_reply": S(ticket_id="string", body="string", idempotency_key="string"),
     "helpdesk_note": S(ticket_id="string", body="string", idempotency_key="string"),
     "helpdesk_set_status": S(ticket_id="string", status="string", idempotency_key="string"),
@@ -117,6 +117,10 @@ def call(tool, a):
     if tool == "report_change_live":
         STATE["changes"].append(a)
         return {"order_id": a["order_id"], "version": a["version"], "seq": 2}
+    if tool == "policy_list_pages":
+        return {"pages": [{"page_id": "returns-v1", "title": "Returns policy (version 1)"}]}
+    if tool == "policy_get_page":
+        return {"page_id": a["page_id"], "text": "R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method.\nR10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not."}
     if tool == "helpdesk_get_ticket":
         e, ts, subj, body = TICKETS[a["ticket_id"]]
         return {"ticket_id": a["ticket_id"], "customer_email": e, "created_at": ts, "subject": subj, "body": body}

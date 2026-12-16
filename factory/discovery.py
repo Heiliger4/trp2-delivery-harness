@@ -206,3 +206,75 @@ def rules_from_answers(qa: list[dict]) -> list[dict]:
             if rid not in rules and len(m.group(2)) > 10:
                 rules[rid] = {"id": rid, "text": m.group(2).strip()[:600], "source": f"{x['persona']} ({x['persona_id']})"}
     return sorted(rules.values(), key=lambda r: int(r["id"][1:]))
+
+
+# ---------------------------------------------------------------- the world's own documents and data (practice copy)
+
+READ_ONLY = re.compile(r"(^|_)(get|list|find|search|read|view|lookup|page|pages|show|fetch|returns|status|history)(_|$)", re.I)
+SKIP = {"view", "ask_person", "mark_build_complete", "report_change_live", "practice_reset"}
+
+
+def _required(tool: dict) -> list[str]:
+    return list((tool.get("inputSchema") or {}).get("required") or [])
+
+
+async def read_policy_pages(world, tools: dict, log_path) -> list[dict]:
+    """Call the policy_* tools that read, and return [{source, text}] for the mold. Logged next to the conversation."""
+    out = []
+    for name, t in sorted(tools.items()):
+        if not name.startswith("policy") or not READ_ONLY.search(name) or _required(t):
+            continue
+        try:
+            res = await world.call(name, {}, timeout=30)
+        except Exception as e:
+            res = {"error": repr(e)}
+        out.append({"source": f"policy page via {name}", "result": res})
+        # follow page ids one level down (policy_get_page(page_id) style)
+        ids = re.findall(r'"(?:page_id|slug|id)"\s*:\s*"([^"]+)"', json.dumps(res))
+        getter = next((n for n in tools if n.startswith("policy") and n != name and re.search(r"get|read|page", n)
+                       and len(_required(tools[n])) == 1), None)
+        for pid in ids[:10]:
+            if getter:
+                try:
+                    out.append({"source": f"policy page {pid} via {getter}",
+                                "result": await world.call(getter, {_required(tools[getter])[0]: pid}, timeout=30)})
+                except Exception:
+                    pass
+    with open(str(log_path).replace(".jsonl", "-policy.json"), "w") as f:
+        json.dump(out, f, indent=1, default=str)
+    return out
+
+
+async def probe_practice(world, tools: dict, path) -> dict:
+    """Read-only calls on the practice copy, so the run records the services' real shapes."""
+    found: dict = {}
+    for name, t in sorted(tools.items()):
+        if name in SKIP or name.startswith("policy") or not READ_ONLY.search(name) or _required(t):
+            continue
+        try:
+            found[name] = await world.call(name, {}, timeout=30)
+        except Exception as e:
+            found[name] = {"error": repr(e)[:300]}
+    text = json.dumps(found, default=str)
+    for idname, tool in (("ticket_id", "helpdesk_get_ticket"), ("order_id", "payments_get_order")):
+        ids = list(dict.fromkeys(re.findall(rf'"{idname}"\s*:\s*"([^"]+)"', text)))[:2]
+        for i in ids:
+            if tool in tools:
+                try:
+                    found[f"{tool}({i})"] = await world.call(tool, {idname: i}, timeout=30)
+                except Exception as e:
+                    found[f"{tool}({i})"] = {"error": repr(e)[:300]}
+    with open(path, "w") as f:
+        json.dump(found, f, indent=1, default=str)
+    return found
+
+
+def policy_as_qa(pages: list[dict]) -> list[dict]:
+    """Policy text in the same shape as answers, so rule and parameter extraction read it too."""
+    out = []
+    for p in pages:
+        res = p["result"]
+        text = res if isinstance(res, str) else json.dumps(res, default=str)
+        text = text.replace("\\n", "\n")
+        out.append({"persona": "Policy pages", "persona_id": "policy", "role": "document", "question": p["source"], "answer": text})
+    return out

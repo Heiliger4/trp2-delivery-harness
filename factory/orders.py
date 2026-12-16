@@ -155,7 +155,15 @@ class Orders:
             except Exception:
                 services = []
             d = discovery.Discovery(world, product_id, order_id, run_id)
+            pages: list = []
+            try:
+                pages = await discovery.read_policy_pages(world, tools, d.log_path)
+                await discovery.probe_practice(world, tools, RECORDS / "runs" / f"{run_id}-practice-probe.json")
+            except Exception as e:
+                (RECORDS / "runs" / f"{run_id}-probe-error.txt").write_text(repr(e))
             await d.run(view if isinstance(view, dict) else {"brief": view})
+            # Rules quoted by people take precedence; the policy pages fill in the rest (as their own source).
+            d.qa_with_policy = d.qa + discovery.policy_as_qa(pages)
             s.tokens_in, s.tokens_out, s.cost = d.usage.tokens_in, d.usage.tokens_out, d.usage.cost
             s.notes = f"{d.asked} questions"
         self.check_kill()
@@ -169,8 +177,8 @@ class Orders:
         shutil.copy(d.log_path, convo / d.log_path.name)
         if template == "refund_desk":
             with Stage(product_id, "analyse", "mold-builder", "none", run_id, order_id) as s:
-                params = discovery.extract_params(d.qa)
-                rules = discovery.rules_from_answers(d.qa)
+                params = discovery.extract_params(d.qa_with_policy)
+                rules = discovery.rules_from_answers(d.qa_with_policy)
                 m = moldlib.build_refund_mold(product_id, o, view if isinstance(view, dict) else {}, d.qa, params, rules, services)
                 m["template"] = template
                 (repo.path / "mold.json").write_text(json.dumps(m, indent=1))
