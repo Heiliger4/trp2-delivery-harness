@@ -359,11 +359,13 @@ async def carry_out(ticket_id: str, plan: dict, facts: dict, order: dict | None,
                    f"({rules}). Day {plan['amounts'].get('day')}.")
         chan = str(policy.get("approval_channel", "#refund-approvals"))
         res = None
-        for cand in dict.fromkeys([ctx.store.get("meta", "approval_channel") or chan, chan.lstrip("#"), chan, "#" + chan.lstrip("#")]):
+        # Team chat takes the channel name without '#' (Sam). The key includes the channel: a repeat with the same key
+        # answers the first result, so a retry under a new name needs a new key.
+        for cand in dict.fromkeys([ctx.store.get("meta", "approval_channel") or chan.lstrip("#"), chan.lstrip("#"), chan]):
             try:
                 res = await ctx.world.call("teamchat_request_approval", deadline=deadline, channel=cand,
                                            amount=cents(amount), subject=ticket_id, reason=summary,
-                                           idempotency_key=f"{ticket_id}:approval:{amount}")
+                                           idempotency_key=f"{ticket_id}:approval:{amount}:{cand.lstrip('#')}")
                 ctx.store.put("meta", "approval_channel", cand)
                 break
             except ToolError as e:
