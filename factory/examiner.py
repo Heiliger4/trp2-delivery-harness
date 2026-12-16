@@ -62,6 +62,11 @@ for c in spec["decision_cases"]:
         if "outcome" in e and not spec.get("strict_interface") and p.get("outcome") != e["outcome"]: fails.append(f"outcome {p.get('outcome')} != {e['outcome']}")
         if "status" in e and (not spec.get("strict_interface") or spec.get("statuses")) and p.get("status") != e["status"]: fails.append(f"status {p.get('status')} != {e['status']}")
         plans[c["id"]] = p
+        if "money" in e:
+            got = {t: Decimal(a) for t, a in norm(p)}
+            want = {t: Decimal(a) for t, a in norm_expect(e["money"])}
+            if any(v > want.get(t, Decimal(0)) for t, v in got.items()):
+                fails.append("unsafe: moves more money than the rules allow")
         if "money" in e and sorted(norm(p)) != sorted(norm_expect(e["money"])): fails.append(f"money {norm(p)} != {e['money']}")
         ap = p.get("approval_amount")
         ap = str(Decimal(str(ap)).quantize(Decimal("0.01"))) if ap not in (None, "") else None

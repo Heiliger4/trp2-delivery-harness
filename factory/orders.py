@@ -400,21 +400,22 @@ class Orders:
                         return m, version, sha
                 res = getattr(self, "last_gate", {}) or {}
                 share = (res.get("passed") or 0) / max(1, res.get("total") or 1)
-                if best is None or share > best[0]:
+                unsafe = any(any(f.startswith("unsafe") for f in r["fails"]) for r in res.get("results", []) if not r["pass"])
+                if not unsafe and (best is None or share > best[0]):  # never keep a version that overpays
                     best = (share, files)
                 # feedback only on what the judge upheld
                 upheld = {r["case"] for r in rulings if r.get("correct") == "expected"}
                 feedback = builder.feedback_from([r for r in res.get("results", []) if not r["pass"] and (r["id"] in upheld or not rulings)])
-            if best and best[0] >= 0.6:
+            if best and best[0] >= 0.75:
                 m["decisions"].append({"decision": f"Released the best model-built version, which passed {best[0]:.0%} of the holdout checks.",
                                        "reason": "No version passed every check after three tries and adjudication; the model-built app beats the agent fallback."})
                 sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, app_files=best[1],
                                                    harness="model-builder", model=llm.ROUTES["implement"], ungated=True)
                 return m, version, sha
-        # Fallback: the guarded agent (or keep-for-a-person when there is no model at all). Disclosed as ungated.
-        m["template"] = "generic_agent"
-        m["decisions"].append({"decision": "Released the guarded-agent fallback without passing holdout checks.",
-                               "reason": "No model-built version passed the gate in three tries (or no builder model was set)."})
+        # Last resort: safe triage. It moves no money and hands every case to a person. Disclosed as ungated.
+        m["template"] = "safe_triage"
+        m["decisions"].append({"decision": "Released safe triage (no money moves; every case to a person) without holdout checks.",
+                               "reason": "No model-built version passed the gate safely in three tries (or no builder model was set)."})
         sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, harness="template-instantiate",
                                            ungated=True)
         return m, version, sha
