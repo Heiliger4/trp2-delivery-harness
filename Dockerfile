@@ -5,7 +5,7 @@ FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /harness
 COPY pyproject.toml ./
-RUN pip install --no-cache-dir "httpx>=0.27" "starlette>=0.37" "uvicorn>=0.30" "pyyaml>=6"
+RUN pip install --no-cache-dir "httpx>=0.27" "starlette>=0.37" "uvicorn>=0.30" "pyyaml>=6" tzdata
 COPY factory ./factory
 COPY templates ./templates
 COPY checks ./checks

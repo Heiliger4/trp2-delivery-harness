@@ -38,16 +38,28 @@ def g(d: Any, *names: str, default: Any = None) -> Any:
     return default
 
 
+def _local(d: dt.datetime) -> dt.date:
+    """Business dates are counted in the shop's time zone (Halden Trail: US Eastern)."""
+    if d.tzinfo is None:
+        return d.date()
+    try:
+        from zoneinfo import ZoneInfo
+        import os
+        return d.astimezone(ZoneInfo(os.environ.get("BUSINESS_TZ", "America/New_York"))).date()
+    except Exception:
+        return d.date()
+
+
 def parse_date(v: Any) -> dt.date | None:
     if v is None or v == "":
         return None
     if isinstance(v, dt.datetime):
-        return v.date()
+        return _local(v)
     if isinstance(v, dt.date):
         return v
     s = str(v).strip()
     try:
-        return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).date()
+        return _local(dt.datetime.fromisoformat(s.replace("Z", "+00:00")))
     except Exception:
         pass
     for fmt in ("%Y-%m-%d", "%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%Y/%m/%d"):
