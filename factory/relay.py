@@ -35,7 +35,7 @@ def _first(d: dict, *keys, default=None):
 
 
 class Relay:
-    def __init__(self, fd: FrontDoor, url: str = RELAY_URL, key: str = RELAY_KEY, workers: int = 3):
+    def __init__(self, fd: FrontDoor, url: str = RELAY_URL, key: str = RELAY_KEY, workers: int = int(__import__("os").environ.get("RELAY_POLLERS", "1"))):
         self.fd = fd
         self.client = MCPClient(url, key, timeout=60, name="delivery-harness-relay")
         self.workers = workers

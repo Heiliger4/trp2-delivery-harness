@@ -22,7 +22,8 @@ for f in sorted(glob.glob(str(STATE / "app-*.jsonl"))):
         if e.get("event") == "call":
             key = (e["tool"], json.dumps(e["args"], sort_keys=True))
             if e["tool"] in READS or e["tool"] == "payments_replacement":
-                recorded.setdefault(key, e)
+                if key not in recorded or (e.get("ok") and not recorded[key].get("ok")):
+                    recorded[key] = e  # an outage's errors are replaced by the answer that followed
             if e["tool"] not in READS and e.get("ok"):
                 tid = (e["args"].get("ticket_id") or e["args"].get("idempotency_key", "").split(":")[0] or e["args"].get("subject"))
                 writes_by_ticket.setdefault(tid, set()).add((e["tool"], e["args"].get("amount"), e["args"].get("status"), e["args"].get("line_id"), e["args"].get("free")))

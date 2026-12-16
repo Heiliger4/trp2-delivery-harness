@@ -25,7 +25,7 @@ async def main():
                 await c.post("http://127.0.0.1:18900/push", json=it)
             await asyncio.sleep(4)
             # every poll that is waiting now hangs with keep-alives, like run 1; the watchdog must recover
-            await c.post("http://127.0.0.1:18900/hang", json={"n": 3})
+            await c.post("http://127.0.0.1:18900/hang", json={"n": 1})
             await asyncio.sleep(45)
             await c.post("http://127.0.0.1:18900/push", json={"message_id": "m4", "kind": "call", "tool": "deliver", "arguments": {"product_id": "halden-trail-refund-desk", "request_id": "q1", "kind": "ticket.created", "virtual_now": "2026-12-14T10:00:00Z", "payload": {"ticket_id": "T2"}}})
             await asyncio.sleep(12)

@@ -8,6 +8,7 @@ Exactly once:
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import time
@@ -216,7 +217,19 @@ async def handle_schedule(kind: str, d: dict, ctx, deadline: float) -> dict:
     return {"status": "handled", "summary": text[:2000]}
 
 
-async def handle_ticket(d: dict, payload: dict, ctx, deadline: float) -> dict:
+async def _finish_later(d: dict, payload: dict, ctx, tries: int = 40):
+    for i in range(tries):
+        await asyncio.sleep(min(5 + 2 * i, 15))
+        try:
+            res = await handle_ticket(d, payload, ctx, time.time() + 90, background=True)
+            if res.get("status") != "deferred" or "help desk is unavailable" not in res.get("summary", ""):
+                ctx.log({"event": "finished_later", "request_id": d.get("request_id"), "result": res})
+                return
+        except Exception as e:
+            ctx.log({"event": "finish_later_error", "error": repr(e)})
+
+
+async def handle_ticket(d: dict, payload: dict, ctx, deadline: float, background: bool = False) -> dict:
     tk = payload.get("ticket") if isinstance(payload.get("ticket"), dict) else payload
     ticket_id = str(g(tk, "ticket_id", "id", default="") or g(payload, "ticket_id", default=""))
     if not ticket_id:
@@ -226,11 +239,15 @@ async def handle_ticket(d: dict, payload: dict, ctx, deadline: float) -> dict:
         if not full.get("order_id"):
             full.pop("order_id", None)  # empty when the customer gave none
         try:
-            got = await ctx.world.call("helpdesk_get_ticket", deadline=deadline, ticket_id=ticket_id)
+            got = await ctx.world.call("helpdesk_get_ticket", deadline=deadline - 20, retries=12, ticket_id=ticket_id)
             if isinstance(got, dict):
                 full.update(got.get("ticket", got))
         except Exception as e:
+            # Decide nothing without the customer's words: answer deferred now, finish when the help desk is back.
             ctx.log({"event": "get_ticket_failed", "ticket_id": ticket_id, "error": repr(e)})
+            if not background:
+                asyncio.ensure_future(_finish_later(d, payload, ctx))
+            return {"status": "deferred", "summary": f"The help desk is unavailable; ticket {ticket_id} will be decided as soon as it can be read. Nothing changed yet."}
         text = ticket_text(full) or ticket_text(tk)
         merged = g(full, "merged_into", "merged_to", "merged", default=None)
         if merged and str(merged) != ticket_id:
@@ -338,14 +355,37 @@ async def _safe(ctx, tool, deadline, **kw):
 
 
 async def finish(ticket_id, status, reply, note, ctx, deadline, tag):
+    calls = []
     if note:
-        await _safe(ctx, "helpdesk_note", deadline, ticket_id=ticket_id, text=note[:2000], idempotency_key=f"{ticket_id}:note:{tag}")
+        calls.append(("helpdesk_note", dict(ticket_id=ticket_id, text=note[:2000], idempotency_key=f"{ticket_id}:note:{tag}")))
     if reply:
-        await ctx.world.call("helpdesk_reply", deadline=deadline, ticket_id=ticket_id, text=reply[:2000],
-                             idempotency_key=f"{ticket_id}:reply:{tag}")
+        calls.append(("helpdesk_reply", dict(ticket_id=ticket_id, text=reply[:2000], idempotency_key=f"{ticket_id}:reply:{tag}")))
     if status:
-        await ctx.world.call("helpdesk_set_status", deadline=deadline, ticket_id=ticket_id, status=status,
-                             idempotency_key=f"{ticket_id}:status:{tag}:{status}")
+        calls.append(("helpdesk_set_status", dict(ticket_id=ticket_id, status=status, idempotency_key=f"{ticket_id}:status:{tag}:{status}")))
+    left = []
+    for tool, kw in calls:
+        try:
+            await ctx.world.call(tool, deadline=min(deadline - 5, time.time() + 20), **kw)
+        except Exception as e:
+            ctx.log({"event": "write_failed", "tool": tool, "ticket_id": ticket_id, "error": repr(e)})
+            left.append((tool, kw))
+    if left:  # keep order: reply before status. Same keys, so a retry can never write twice.
+        asyncio.ensure_future(_retry_writes(left, ctx))
+
+
+async def _retry_writes(calls, ctx, tries: int = 40):
+    for i in range(tries):
+        await asyncio.sleep(min(5 + 2 * i, 15))
+        rest = []
+        for tool, kw in calls:
+            try:
+                await ctx.world.call(tool, deadline=time.time() + 60, **kw)
+            except Exception as e:
+                rest.append((tool, kw))
+        ctx.log({"event": "retried_writes", "done": len(calls) - len(rest), "left": len(rest)})
+        if not rest:
+            return
+        calls = rest
 
 
 async def carry_out(ticket_id: str, plan: dict, facts: dict, order: dict | None, policy: dict, ctx, deadline: float) -> dict:

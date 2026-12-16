@@ -110,7 +110,14 @@ def effect(tool, args, result):
     return result
 
 
+OUTAGE = {("helpdesk_get_ticket", "T5"): 16, ("helpdesk_reply", "T1"): 9, ("helpdesk_set_status", "T1"): 9}
+
+
 def call(tool, a):
+    k = (tool, a.get("ticket_id"))
+    if OUTAGE.get(k, 0) > 0:
+        OUTAGE[k] -= 1
+        raise RuntimeError("503 Service Unavailable")
     if tool in STATE["fail_once"]:
         STATE["fail_once"].discard(tool)
         raise RuntimeError("503 Service Unavailable")

@@ -105,6 +105,7 @@ async def main():
             print("after change", r21, r23)
             again1 = await deliver(c, product, "r1-resent", "T1", "2026-12-15T13:00:00Z")
             print("resend", again1)
+            await asyncio.sleep(25)  # background retries after the outages
             state = (await c.get("http://127.0.0.1:18800/state")).json()
             money = [(e["tool"], e["args"].get("order_id"), e["args"].get("amount")) for e in state["effects"] if e["tool"] in ("payments_refund", "payments_credit")]
             print("money", money)
