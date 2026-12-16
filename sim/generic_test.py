@@ -7,7 +7,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 async def run(with_model: bool):
     work = f"/tmp/harness-generic-{int(with_model)}"
     subprocess.run(["rm", "-rf", work])
-    env = {**os.environ, "PORT": "18445", "HARNESS_WORKDIR": work, "HARNESS_RECORDS": work + "/records", "HARNESS_APP_PORT_BASE": "19500",
+    env = {**os.environ, "SIMHOURS_RELAY_URL": "", "PORT": "18445", "HARNESS_WORKDIR": work, "HARNESS_RECORDS": work + "/records", "HARNESS_APP_PORT_BASE": "19500",
            "HARNESS_CHECKS": work + "/checks"}
     if with_model:
         env.update(HARNESS_OPENAI_BASE_URL="http://127.0.0.1:18901/v1", HARNESS_MODEL_API_KEY="test", HARNESS_BUILDER_MODEL="fake-builder",

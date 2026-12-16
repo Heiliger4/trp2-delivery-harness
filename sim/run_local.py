@@ -48,7 +48,7 @@ async def webhook(c, product, event, wid=None):
 async def main():
     work = pathlib.Path(os.environ.get("TEST_WORKDIR", "/tmp/harness-local-test"))
     subprocess.run(["rm", "-rf", str(work)])
-    env = {**os.environ, "PORT": "18443", "SIMHOURS_SIGNING_SECRET": SECRET, "HARNESS_WORKDIR": str(work),
+    env = {**os.environ, "SIMHOURS_RELAY_URL": "", "PORT": "18443", "SIMHOURS_SIGNING_SECRET": SECRET, "HARNESS_WORKDIR": str(work),
            "HARNESS_RECORDS": str(work / "records"), "HARNESS_APP_PORT_BASE": "19100"}
     world = subprocess.Popen([sys.executable, str(ROOT / "sim" / "fake_world.py"), "18800"])
     harness = subprocess.Popen([sys.executable, "-m", "factory.server"], cwd=ROOT, env=env)

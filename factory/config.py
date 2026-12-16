@@ -5,6 +5,13 @@ import os
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# A local .env (never committed) sets anything not already in the environment.
+if (ROOT / ".env").exists():
+    for _line in (ROOT / ".env").read_text().splitlines():
+        if "=" in _line and not _line.lstrip().startswith("#"):
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"'))
 HARNESS_NAME = "delivery-harness"
 HARNESS_VERSION = "0.3.0"
 
