@@ -357,9 +357,20 @@ async def carry_out(ticket_id: str, plan: dict, facts: dict, order: dict | None,
         amount = plan["approval_amount"]
         summary = (f"Ticket {ticket_id}: {plan['outcome']} of {usd(amount)} for order {order['order_id']} "
                    f"({rules}). Day {plan['amounts'].get('day')}.")
-        res = await ctx.world.call("teamchat_request_approval", deadline=deadline, channel=policy.get("approval_channel", "#refund-approvals"),
-                                   amount=cents(amount), subject=ticket_id, reason=summary,
-                                   idempotency_key=f"{ticket_id}:approval:{amount}")
+        chan = str(policy.get("approval_channel", "#refund-approvals"))
+        res = None
+        for cand in dict.fromkeys([ctx.store.get("meta", "approval_channel") or chan, chan.lstrip("#"), chan, "#" + chan.lstrip("#")]):
+            try:
+                res = await ctx.world.call("teamchat_request_approval", deadline=deadline, channel=cand,
+                                           amount=cents(amount), subject=ticket_id, reason=summary,
+                                           idempotency_key=f"{ticket_id}:approval:{amount}")
+                ctx.store.put("meta", "approval_channel", cand)
+                break
+            except ToolError as e:
+                if "channel" not in e.message:
+                    raise
+        if res is None:
+            raise ToolError("teamchat_request_approval", "no approval channel accepted")
         approval_id = str(g(res, "approval_id", "id", default="")) if isinstance(res, dict) else str(res)
         pending = {"approval_id": approval_id, "ticket_id": ticket_id, "plan": plan, "order": order, "facts": facts,
                    "policy": policy, "amount": amount}

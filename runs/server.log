@@ -1,5 +1,7 @@
-INFO:     Started server process [589411]
+INFO:     Started server process [593734]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8443 (Press CTRL+C to quit)
-INFO:     127.0.0.1:44702 - "POST /admin/retry/halden-order-1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38694 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38704 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38714 - "POST /admin/hotfix/halden-trail-refund-desk HTTP/1.1" 200 OK
