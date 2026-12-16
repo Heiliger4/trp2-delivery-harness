@@ -1,0 +1,15 @@
+{
+ "release": {
+  "version": "1.6.0",
+  "product_id": "halden-trail-refund-desk",
+  "commit_sha": "010d935204e0fd244b14708c4aac42db2ad092d6",
+  "notes": "refund_desk built by delivery-harness; gate passed; policy 1.6.0"
+ },
+ "result": {
+  "order_id": "halden-order-1",
+  "product_id": "halden-trail-refund-desk",
+  "version": "1.6.0",
+  "seq": 117,
+  "repeat": false
+ }
+}

@@ -8,14 +8,14 @@ Model cost is the ledger's estimate from token counts and the price table in `fa
 | Product | Stage | Runs | Total s | Mean s | Tokens in | Tokens out | Cost USD |
 |---|---|---|---|---|---|---|---|
 | check-client-name-generic-desk | discover | 2 | 0.00 | 0.00 | 0 | 0 | 0.0000 |
-| halden-trail-refund-desk | analyse | 3 | 0.08 | 0.03 | 0 | 0 | 0.0000 |
-| halden-trail-refund-desk | analyse-change | 3 | 0.01 | 0.00 | 0 | 0 | 0.0000 |
-| halden-trail-refund-desk | deploy | 9 | 5.17 | 0.57 | 0 | 0 | 0.0000 |
-| halden-trail-refund-desk | discover | 4 | 512.62 | 128.16 | 0 | 0 | 0.0000 |
-| halden-trail-refund-desk | evaluate | 9 | 1.97 | 0.22 | 0 | 0 | 0.0000 |
-| halden-trail-refund-desk | implement | 9 | 0.21 | 0.02 | 0 | 0 | 0.0000 |
+| halden-trail-refund-desk | analyse | 4 | 0.11 | 0.03 | 0 | 0 | 0.0000 |
+| halden-trail-refund-desk | analyse-change | 4 | 0.01 | 0.00 | 0 | 0 | 0.0000 |
+| halden-trail-refund-desk | deploy | 11 | 6.41 | 0.58 | 0 | 0 | 0.0000 |
+| halden-trail-refund-desk | discover | 5 | 857.85 | 171.57 | 0 | 0 | 0.0000 |
+| halden-trail-refund-desk | evaluate | 11 | 2.45 | 0.22 | 0 | 0 | 0.0000 |
+| halden-trail-refund-desk | implement | 11 | 0.26 | 0.02 | 0 | 0 | 0.0000 |
 
-Total over 39 stage runs: 520.07 s, $0.0000.
+Total over 48 stage runs: 867.09 s, $0.0000.
 
 ## Per release and per accepted change
 
@@ -30,6 +30,8 @@ Total over 39 stage runs: 520.07 s, $0.0000.
 | halden-trail-refund-desk | 1.3.0 | halden-change-1 (change) | 4 | 0.55 | 0.0000 |
 | halden-trail-refund-desk | 1.4.0 | halden-order-1 (new) | 5 | 299.91 | 0.0000 |
 | halden-trail-refund-desk | 1.5.0 | halden-change-1 (change) | 4 | 0.89 | 0.0000 |
+| halden-trail-refund-desk | 1.6.0 | halden-order-1 (new) | 5 | 346.15 | 0.0000 |
+| halden-trail-refund-desk | 1.7.0 | halden-change-1 (change) | 4 | 0.88 | 0.0000 |
 
 ## Per delivery
 
@@ -37,7 +39,8 @@ Total over 39 stage runs: 520.07 s, $0.0000.
 |---|---|---|---|---|---|---|---|---|---|
 | 01a27d28-fdbc-71ef-afef-81eee2dbb93b | 16 | 13 | 3 | 0 | 2974 | 5217 | 5311 | 1.0.1: 5, 1.1.0: 1, 1.1.1: 2, 1.1.2: 8 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 | 01a27f1c-9db5-7635-bf9a-11304ed3ab0d | 47 | 40 | 7 | 0 | 11235 | 21754 | 27452 | 1.2.0: 24, 1.3.0: 23 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
-| 01a27fa2-bf10-70dc-9ec9-70d483885f24 | 44 | 37 | 7 | 0 | 35796 | 59145 | 62471 | 1.4.0: 24, 1.5.0: 20 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
+| 01a27fa2-bf10-70dc-9ec9-70d483885f24 | 45 | 37 | 7 | 1 | 35387 | 59145 | 62471 | 1.4.0: 24, 1.5.0: 21 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
+| 01a27fce-48e2-768e-82f3-738613e5e83b | 47 | 35 | 12 | 0 | 17413 | 39163 | 39764 | 1.6.0: 24, 1.7.0: 23 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 | check-run_id | 1 | 0 | 0 | 1 | 0 | 0 | 0 | None: 1 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 | no-run | 18 | 18 | 0 | 0 | 3603 | 4193 | 5030 | 1.0.0: 18 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 
@@ -52,12 +55,16 @@ Total over 39 stage runs: 520.07 s, $0.0000.
 - halden-trail-refund-desk 1.3.0 `a984d90d2e`: pass 37/37 checks, money cases run k=3 times (2026-12-16T13:55:51Z)
 - halden-trail-refund-desk 1.4.0 `0a2e86293a`: pass 41/41 checks, money cases run k=3 times (2026-12-16T16:20:20Z)
 - halden-trail-refund-desk 1.5.0 `ba6da70db0`: pass 41/41 checks, money cases run k=3 times (2026-12-16T16:25:00Z)
+- halden-trail-refund-desk 1.6.0 `010d935204`: pass 41/41 checks, money cases run k=3 times (2026-12-16T17:08:22Z)
+- halden-trail-refund-desk 1.7.0 `efc0b09d57`: pass 41/41 checks, money cases run k=3 times (2026-12-16T17:13:07Z)
 - Mutation test of halden-trail-refund-desk 1.0.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.1.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.2.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.3.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.4.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.5.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of halden-trail-refund-desk 1.6.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of halden-trail-refund-desk 1.7.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 
 ## Routing changes
 
