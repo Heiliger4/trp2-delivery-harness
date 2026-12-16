@@ -42,8 +42,8 @@ for c in spec["decision_cases"]:
         except Exception as e:
             fails.append(f"raised {e!r}"); continue
         e = c["expect"]
-        if "outcome" in e and p["outcome"] != e["outcome"]: fails.append(f"outcome {p['outcome']} != {e['outcome']}")
-        if "status" in e and p["status"] != e["status"]: fails.append(f"status {p['status']} != {e['status']}")
+        if "outcome" in e and not spec.get("strict_interface") and p.get("outcome") != e["outcome"]: fails.append(f"outcome {p.get('outcome')} != {e['outcome']}")
+        if "status" in e and p.get("status") != e["status"]: fails.append(f"status {p.get('status')} != {e['status']}")
         if "money" in e and sorted(norm(p)) != sorted(e["money"]): fails.append(f"money {norm(p)} != {e['money']}")
         ap = p.get("approval_amount")
         ap = str(Decimal(str(ap)).quantize(Decimal("0.01"))) if ap not in (None, "") else None
@@ -153,6 +153,9 @@ def mutation_test(release_dir: pathlib.Path, template: str = "refund_desk") -> d
             if (release_dir / "appkit").exists():
                 shutil.copytree(release_dir / "appkit", tmp / "appkit")
             f = tmp / fname
+            if not f.exists():
+                caught.append({"mutant": i, "what": what, "applied": False})
+                continue
             src = f.read_text()
             if find not in src:
                 caught.append({"mutant": i, "what": what, "applied": False})

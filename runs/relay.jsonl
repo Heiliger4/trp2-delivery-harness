@@ -953,3 +953,6 @@
 {"ts": "2026-12-16T17:29:44Z", "event": "replied", "message_id": "msg_346431a091c7ea7269df313b", "out": {"output": {"request_id": "again-TK-117", "status": "handled", "served_by_version": "1.7.0", "summary": "Same request seen before; same decision, nothing changed. offer_credit_or_exchange under R2, R5; status waiting_on_customer; no money moved"}}}
 {"ts": "2026-12-16T17:29:45Z", "event": "replied", "message_id": "msg_d0d02e7f1bc52565c377117a", "out": {"output": {"request_id": "again-TK-109", "status": "handled", "served_by_version": "1.7.0", "summary": "Same request seen before; same decision, nothing changed. refund under R1, R5, R12; status solved; moved refund $43.43 on L1"}}}
 {"ts": "2026-12-16T17:29:47Z", "event": "replied", "message_id": "msg_81699e64a4aef5ce5dcae5ba", "out": {"output": {"request_id": "again-TK-124", "status": "deferred", "served_by_version": "1.7.0", "summary": "Same request seen before; same decision, nothing changed. Waiting for approval ap_3 of $240.00 (R10). Plan: refund under R1, R5, R10."}}}
+{"ts": "2026-12-16T17:41:21Z", "event": "poll_error", "worker": 2, "error": "ReadTimeout('')"}
+{"ts": "2026-12-16T17:41:22Z", "event": "poll_error", "worker": 0, "error": "ReadTimeout('')"}
+{"ts": "2026-12-16T17:49:35Z", "event": "poll_error", "worker": 1, "error": "ReadTimeout('')"}

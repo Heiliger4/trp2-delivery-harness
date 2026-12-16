@@ -59,6 +59,31 @@ def _transcript(qa: list[dict], limit: int = 30000) -> str:
     return "\n".join(f"[{x['persona']} / {x['role']}] Q: {x['question']}\nA: {x['answer']}" for x in qa)[:limit]
 
 
+FACTORY_TOOLS = {"view", "ask_person", "mark_build_complete", "report_change_live", "practice_reset"}
+READ_ONLY = re.compile(r"(^|_)(get|find|list|search|read|view|lookup|status|history|returns)(_|$)", re.I)
+
+
+def fixed_interface(tools: dict) -> dict:
+    """The shared language builder and examiner must both use, taken from the world's tool schemas, not from a model."""
+    statuses, money, actions = [], [], []
+    for name, t in sorted(tools.items()):
+        if name in FACTORY_TOOLS:
+            continue
+        props = (t.get("inputSchema") or {}).get("properties", {})
+        for pname, p in props.items():
+            if pname == "status" and isinstance(p.get("enum"), list):
+                statuses += [x for x in p["enum"] if x not in statuses]
+        if READ_ONLY.search(name):
+            continue
+        actions.append(name)
+        if "amount" in props:
+            money.append(name)
+    return {"statuses": statuses, "action_types": actions, "money_actions": money,
+            "plan_shape": {"status": "one of statuses: the ticket's final status after this decision",
+                           "actions": "list of {type: <one of action_types>, amount: '12.34' dollars as a string, only for money_actions, ...}",
+                           "approval_amount": "'12.34' when money waits for a person's approval, else null (no money action until approved)"}}
+
+
 async def analyse(view: dict, qa: list[dict], tools: dict, order: dict, usage: llm.Usage) -> dict:
     sys = ("You are the analyst of a software factory. From a client's request, their brief, the services available and the "
            "transcript of questions to the client's people, write the mold for the app as JSON with keys: "
@@ -66,7 +91,7 @@ async def analyse(view: dict, qa: list[dict], tools: dict, order: dict, usage: l
            "policy: {parameter: value} (every number, limit, window, fee, percentage, channel and sign-off the rules use), "
            "param_sources: {parameter: {value, source, default: bool, reason}}, "
            "delivery_kinds: [{kind, payload_fields, what_to_do}], "
-           "interface: {facts: {key: description}, outcomes: [names], action_types: [{type, tool, money: bool}]}, "
+           "interface: {facts: {key: 'type and meaning'}} (the facts decide() needs, flat keys with types: dates as YYYY-MM-DD, days as int, money in dollars as numbers, flags as bool), "
            "approval: {limit_param, channel_param, tool}, handoff: [conditions], success: {measure, source}, "
            "decisions: [{decision, reason}]. Mark every value nobody stated as default with a reason. JSON only.")
     user = (f"Request ({order.get('client_name')}):\n{order.get('request_text')}\n\nBrief/view:\n{json.dumps(view, default=str)[:8000]}\n\n"
@@ -75,6 +100,8 @@ async def analyse(view: dict, qa: list[dict], tools: dict, order: dict, usage: l
     m = llm.extract_json(text)
     if not isinstance(m, dict) or "rules" not in m:
         raise ValueError("analyse returned no mold")
+    m.setdefault("interface", {})
+    m["interface"].update(fixed_interface(tools))  # never the model's own names for statuses and actions
     return m
 
 
@@ -87,7 +114,10 @@ async def implement(mold: dict, tools: dict, usage: llm.Usage, feedback: str = "
     sys = ("You are the builder of a software factory. Write the app's code from the mold. Output exactly two files, each "
            "starting with a line '=== FILE: <path> ===': app/decide.py then app/desk.py. No prose. Python 3.11, async, "
            "standard library plus appkit only. Put every rule's arithmetic and branching in decide(); desk.py gathers facts "
-           "from the services, calls decide, and carries the plan out exactly once.\n" + APPKIT_API)
+           "from the services, calls decide, and carries the plan out exactly once. decide() returns plan.status from "
+           "interface.statuses, plan.actions whose type is a tool name from interface.action_types (amount as a dollars string only "
+           "for interface.money_actions; desk.py converts to the tool's units), and plan.approval_amount. Follow the rules literally; "
+           "never hand a case to a person unless a rule says so.\n" + APPKIT_API)
     user = (f"Mold:\n{json.dumps(mold, indent=1)[:20000]}\n\nServices:\n{_services_doc(tools)}\n\n"
             f"A reference app the factory built for a different client (a refund desk); follow its structure, not its rules:\n"
             f"--- app/decide.py ---\n{ref}\n--- app/desk.py ---\n{ref_desk}\n" + (f"\n\nThe gate failed these rules last time:\n{feedback}" if feedback else ""))
@@ -104,15 +134,33 @@ async def examine(product_id: str, mold: dict, usage: llm.Usage) -> pathlib.Path
     """The examiner sees the rules, parameters and interface, never the code."""
     sys = ("You are the examiner of a software factory. From the client's rules, write test cases for a pure function "
            "decide(facts, policy) -> plan. Return JSON {\"policy_mold\": <the policy parameters>, \"decision_cases\": [{\"id\", "
-           "\"rules\": [ids], \"policy\": \"policy_mold\", \"money\": bool, \"facts\": {...}, \"expect\": {\"outcome\"?, \"status\"?, "
-           "\"money\"?: [[action_type, \"12.34\"]], \"approval\"?: \"12.34\" or null}}]}. Cover every rule at least once, and each "
-           "boundary (exactly at a limit, one over, day boundaries). Compute every amount by hand, rounded half up to cents. "
-           "Use only the facts keys and outcome names in the interface. JSON only.")
+           "\"rules\": [ids], \"policy\": \"policy_mold\", \"money\": bool, \"facts\": {...}, \"expect\": {\"status\": <one of "
+           "interface.statuses>, \"money\": [[<one of interface.money_actions>, \"12.34\"]] (money that moves now; [] when none), "
+           "\"approval\": \"12.34\" or null}}]}. When money waits for approval, money is [] and approval is the amount. "
+           "Fees are deducted from the amount, never listed as negative money. Follow each rule literally, including its order "
+           "(for example 'offer a replacement first' means no refund yet). Cover every rule at least once and each boundary "
+           "(exactly at a limit, one over, day boundaries). Compute every amount by hand, rounded half up to cents. "
+           "Use exactly the facts keys in interface.facts. JSON only.")
     user = json.dumps({"rules": mold.get("rules"), "policy": mold.get("policy"), "interface": mold.get("interface")}, indent=1)[:20000]
     text = await llm.chat("examine", sys, user, usage, max_tokens=12000, timeout=240)
     spec = llm.extract_json(text)
     if not isinstance(spec, dict) or not spec.get("decision_cases"):
         raise ValueError("examiner returned no cases")
+    # Review pass: the examiner re-checks each expectation against the rules and drops what it cannot justify.
+    try:
+        rsys = ("You review test cases against the client's rules. For each case, recompute the expected status, money and approval "
+                "from the rules and the facts. Return the same JSON with every wrong expectation corrected, and delete a case you "
+                "cannot justify from a rule. JSON only.")
+        rev = llm.extract_json(await llm.chat("examine", rsys, json.dumps({"rules": mold.get("rules"), "policy": mold.get("policy"),
+                                                                            "interface": mold.get("interface"), "cases": spec}, indent=1)[:30000],
+                                              usage, max_tokens=12000, timeout=240))
+        if isinstance(rev, dict) and rev.get("decision_cases"):
+            spec = rev
+        elif isinstance(rev, dict) and isinstance(rev.get("cases"), dict) and rev["cases"].get("decision_cases"):
+            spec = rev["cases"]
+    except Exception:
+        pass
+    spec["strict_interface"] = True  # outcome names are not compared; status, money and approval are
     spec.setdefault("policy_mold", mold.get("policy", {}))
     spec["reader_cases"] = []
     spec["about"] = f"Holdout checks for {product_id}, written by the examiner model from the mold's rules only."

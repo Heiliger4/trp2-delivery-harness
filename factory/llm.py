@@ -106,10 +106,16 @@ async def chat(stage: str, system: str, user: str, usage: Usage | None = None, m
             text = "".join(b.get("text", "") for b in j.get("content", []))
             ti, to = j.get("usage", {}).get("input_tokens", 0), j.get("usage", {}).get("output_tokens", 0)
         else:
-            r = await c.post(MODEL_OPENAI_BASE_URL.rstrip("/") + "/chat/completions",
-                             headers={"Authorization": f"Bearer {MODEL_API_KEY}"},
-                             json={"model": model, "temperature": 0, "max_tokens": max_tokens,
-                                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
+            body = {"model": model, "temperature": 0, "max_tokens": max_tokens,
+                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+            if "gemini" in model:
+                body["reasoning_effort"] = __import__("os").environ.get("HARNESS_REASONING", "low")
+            for attempt in range(6):  # free tiers answer 429/503 under load
+                r = await c.post(MODEL_OPENAI_BASE_URL.rstrip("/") + "/chat/completions",
+                                 headers={"Authorization": f"Bearer {MODEL_API_KEY}"}, json=body)
+                if r.status_code not in (429, 500, 502, 503) or attempt == 5:
+                    break
+                await __import__("asyncio").sleep(3 * (attempt + 1))
             r.raise_for_status()
             j = r.json()
             text = j["choices"][0]["message"]["content"] or ""
