@@ -27,7 +27,7 @@ TOOLS = {
     "helpdesk_get_ticket": R(["ticket_id"], ticket_id="string"),
     "helpdesk_reply": R(["ticket_id", "text", "idempotency_key"], ticket_id="string", text="string", idempotency_key="string"),
     "helpdesk_note": R(["ticket_id", "text", "idempotency_key"], ticket_id="string", text="string", idempotency_key="string"),
-    "helpdesk_set_status": R(["ticket_id", "status", "idempotency_key"], ticket_id="string", status="string", idempotency_key="string"),
+    "helpdesk_set_status": {**R(["ticket_id", "status", "idempotency_key"], ticket_id="string", status="string", idempotency_key="string")},
     "helpdesk_customer_returns": R(["customer", "days"], customer="string", days="integer"),
     "payments_get_order": R(["order_id"], order_id="string"), "payments_find_orders": R(["query"], query="string"),
     "payments_refund": R(["order_id", "line_id", "amount", "reason", "idempotency_key"], order_id="string", line_id="string", amount="integer", reason="string", idempotency_key="string"),
@@ -38,6 +38,8 @@ TOOLS = {
     "teamchat_request_approval": R(["channel", "subject", "amount", "reason", "idempotency_key"], channel="string", subject="string", amount="integer", reason="string", idempotency_key="string"),
     "teamchat_post": R(["channel", "text", "idempotency_key"], channel="string", text="string", idempotency_key="string"),
 }
+
+TOOLS["helpdesk_set_status"]["properties"]["status"]["enum"] = ["open", "waiting_on_customer", "with_person", "solved"]
 
 ANSWERS = {
     "rosa": "We want at least 70% of routine tickets closed without a person, and zero policy breaches. R11 Hand to a person: an injury or safety incident; a legal threat; an open payment dispute; more than 3 returns by the same customer in the last 90 days.",

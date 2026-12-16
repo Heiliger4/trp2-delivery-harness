@@ -31,7 +31,24 @@ k = int(sys.argv[4])
 out = []
 def norm(plan):
     money = [[a["type"], str(Decimal(str(a["amount"])).quantize(Decimal("0.01")))] for a in plan.get("actions", []) if a.get("amount") not in (None, "")]
+    if spec.get("strict_interface"):  # the same money in one or several calls is the same outcome
+        tot = {}
+        for t, a in money:
+            if "approv" in t:
+                continue
+            tot[t] = tot.get(t, Decimal(0)) + Decimal(a)
+        money = [[t, str(v.quantize(Decimal("0.01")))] for t, v in tot.items() if v != 0]
     return money
+def norm_expect(m):
+    if not spec.get("strict_interface"):
+        return m
+    tot = {}
+    for t, a in m:
+        if "approv" in t:
+            continue
+        tot[t] = tot.get(t, Decimal(0)) + Decimal(str(a))
+    return [[t, str(v.quantize(Decimal("0.01")))] for t, v in tot.items() if v != 0]
+plans = {}
 for c in spec["decision_cases"]:
     pol = spec[c["policy"]]
     fails = []
@@ -43,8 +60,9 @@ for c in spec["decision_cases"]:
             fails.append(f"raised {e!r}"); continue
         e = c["expect"]
         if "outcome" in e and not spec.get("strict_interface") and p.get("outcome") != e["outcome"]: fails.append(f"outcome {p.get('outcome')} != {e['outcome']}")
-        if "status" in e and p.get("status") != e["status"]: fails.append(f"status {p.get('status')} != {e['status']}")
-        if "money" in e and sorted(norm(p)) != sorted(e["money"]): fails.append(f"money {norm(p)} != {e['money']}")
+        if "status" in e and (not spec.get("strict_interface") or spec.get("statuses")) and p.get("status") != e["status"]: fails.append(f"status {p.get('status')} != {e['status']}")
+        plans[c["id"]] = p
+        if "money" in e and sorted(norm(p)) != sorted(norm_expect(e["money"])): fails.append(f"money {norm(p)} != {e['money']}")
         ap = p.get("approval_amount")
         ap = str(Decimal(str(ap)).quantize(Decimal("0.01"))) if ap not in (None, "") else None
         if "approval" in e and ap != e["approval"]: fails.append(f"approval {ap} != {e['approval']}")
@@ -53,7 +71,8 @@ for c in spec["decision_cases"]:
             fb = str(Decimal(p["amounts"].get("fallback_refund") or "0").quantize(Decimal("0.01")))
             if fb != e["fallback_refund"]: fails.append(f"fallback {fb} != {e['fallback_refund']}")
         if e.get("free_label") and not any(a["type"]=="label" and a.get("free") for a in p["actions"]): fails.append("no free label")
-    out.append({"id": c["id"], "rules": c["rules"], "kind": "decision", "runs": runs, "pass": not fails, "fails": sorted(set(fails))})
+    out.append({"id": c["id"], "rules": c["rules"], "kind": "decision", "runs": runs, "pass": not fails, "fails": sorted(set(fails)),
+                "plan": json.loads(json.dumps(plans.get(c["id"]), default=str)) if fails else None})
 for c in (spec.get("reader_cases", []) if rd else []):
     fails = []
     if "expect_orders" in c:

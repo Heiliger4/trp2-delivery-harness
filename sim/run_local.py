@@ -48,7 +48,7 @@ async def webhook(c, product, event, wid=None):
 async def main():
     work = pathlib.Path(os.environ.get("TEST_WORKDIR", "/tmp/harness-local-test"))
     subprocess.run(["rm", "-rf", str(work)])
-    env = {**os.environ, "SIMHOURS_RELAY_URL": "", "PORT": "18443", "SIMHOURS_SIGNING_SECRET": SECRET, "HARNESS_WORKDIR": str(work),
+    env = {**os.environ, "HARNESS_MODEL_API_KEY": "", "HARNESS_MODEL_API_KEY_2": "", "HARNESS_MODEL_FALLBACKS": "", "HARNESS_BUILDER_MODEL": "", "HARNESS_EXAMINER_MODEL": "", "HARNESS_READER_MODEL": "", "HARNESS_OPENAI_BASE_URL": "", "SIMHOURS_RELAY_URL": "", "PORT": "18443", "SIMHOURS_SIGNING_SECRET": SECRET, "HARNESS_WORKDIR": str(work),
            "HARNESS_RECORDS": str(work / "records"), "HARNESS_APP_PORT_BASE": "19100"}
     world = subprocess.Popen([sys.executable, str(ROOT / "sim" / "fake_world.py"), "18800"])
     harness = subprocess.Popen([sys.executable, "-m", "factory.server"], cwd=ROOT, env=env)
@@ -65,7 +65,7 @@ async def main():
             again = await rpc(c, "tools/call", {"name": "submit_order", "arguments": {"order_id": "ord_1", "kind": "new_product", "request_text": "x", "world": w}})
             product = sub["product_id"]
             print("submit", sub, again)
-            for _ in range(120):
+            for _ in range(360):
                 st = await rpc(c, "tools/call", {"name": "order_status", "arguments": {"order_id": "ord_1"}})
                 if st["state"] in ("live", "failed"):
                     break

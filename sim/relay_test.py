@@ -7,7 +7,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 async def main():
     work = "/tmp/harness-relay-test"
     subprocess.run(["rm", "-rf", work])
-    env = {**os.environ, "PORT": "18444", "HARNESS_WORKDIR": work, "HARNESS_RECORDS": work + "/records", "HARNESS_APP_PORT_BASE": "19300",
+    env = {**os.environ, "HARNESS_MODEL_API_KEY": "", "HARNESS_MODEL_API_KEY_2": "", "HARNESS_MODEL_FALLBACKS": "", "HARNESS_BUILDER_MODEL": "", "HARNESS_EXAMINER_MODEL": "", "HARNESS_READER_MODEL": "", "HARNESS_OPENAI_BASE_URL": "", "PORT": "18444", "HARNESS_WORKDIR": work, "HARNESS_RECORDS": work + "/records", "HARNESS_APP_PORT_BASE": "19300",
            "SIMHOURS_RELAY_URL": "http://127.0.0.1:18900/api/mcp/relay", "SIMHOURS_RELAY_KEY": "swrelay.v1.test"}
     procs = [subprocess.Popen([sys.executable, str(ROOT / "sim/fake_relay.py"), "18900"]),
              subprocess.Popen([sys.executable, str(ROOT / "sim/fake_world.py"), "18801"])]

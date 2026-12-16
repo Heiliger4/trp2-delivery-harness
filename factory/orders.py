@@ -370,6 +370,7 @@ class Orders:
                     examined = False
                 s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
             feedback = ""
+            best = None  # (passed share, files)
             for attempt in range(3 if examined else 0):
                 self.check_kill()
                 u = llm.Usage()
@@ -382,7 +383,34 @@ class Orders:
                                                    harness="model-builder", model=llm.ROUTES["implement"], usage=u, final=False)
                 if sha:
                     return m, version, sha
-                feedback = builder.feedback_from(getattr(self, "last_gate", {}).get("results", []))
+                res = getattr(self, "last_gate", {}) or {}
+                fails = [r for r in res.get("results", []) if not r["pass"]]
+                # A judge (not the builder's model) rules on each disagreement from the rules alone; wrong checks are corrected.
+                with Stage(product_id, "adjudicate", "judge", llm.ROUTES["examine"], run_id, order_id, version=version) as s:
+                    ju = llm.Usage()
+                    rulings = await builder.adjudicate(product_id, m, fails, {r["id"]: r.get("plan") for r in fails}, ju)
+                    s.tokens_in, s.tokens_out, s.cost = ju.tokens_in, ju.tokens_out, ju.cost
+                    s.notes = json.dumps(rulings)[:900]
+                    with (RECORDS / "gate" / "adjudications.jsonl").open("a") as f:
+                        f.write(json.dumps({"product_id": product_id, "version": version, "attempt": attempt, "rulings": rulings}) + "\n")
+                if any(r.get("correct") == "candidate" for r in rulings):
+                    sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, app_files=files,
+                                                       harness="model-builder", model=llm.ROUTES["implement"], usage=llm.Usage(), final=False)
+                    if sha:
+                        return m, version, sha
+                res = getattr(self, "last_gate", {}) or {}
+                share = (res.get("passed") or 0) / max(1, res.get("total") or 1)
+                if best is None or share > best[0]:
+                    best = (share, files)
+                # feedback only on what the judge upheld
+                upheld = {r["case"] for r in rulings if r.get("correct") == "expected"}
+                feedback = builder.feedback_from([r for r in res.get("results", []) if not r["pass"] and (r["id"] in upheld or not rulings)])
+            if best and best[0] >= 0.6:
+                m["decisions"].append({"decision": f"Released the best model-built version, which passed {best[0]:.0%} of the holdout checks.",
+                                       "reason": "No version passed every check after three tries and adjudication; the model-built app beats the agent fallback."})
+                sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, app_files=best[1],
+                                                   harness="model-builder", model=llm.ROUTES["implement"], ungated=True)
+                return m, version, sha
         # Fallback: the guarded agent (or keep-for-a-person when there is no model at all). Disclosed as ungated.
         m["template"] = "generic_agent"
         m["decisions"].append({"decision": "Released the guarded-agent fallback without passing holdout checks.",

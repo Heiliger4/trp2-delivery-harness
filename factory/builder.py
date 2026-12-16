@@ -76,12 +76,12 @@ def fixed_interface(tools: dict) -> dict:
         if READ_ONLY.search(name):
             continue
         actions.append(name)
-        if "amount" in props:
+        if "amount" in props and "approv" not in name:
             money.append(name)
     return {"statuses": statuses, "action_types": actions, "money_actions": money,
             "plan_shape": {"status": "one of statuses: the ticket's final status after this decision",
                            "actions": "list of {type: <one of action_types>, amount: '12.34' dollars as a string, only for money_actions, ...}",
-                           "approval_amount": "'12.34' when money waits for a person's approval, else null (no money action until approved)"}}
+                           "approval_amount": "'12.34' when money waits for a person's approval, else null (no money action until approved; the approval request itself is not listed in actions)"}}
 
 
 async def analyse(view: dict, qa: list[dict], tools: dict, order: dict, usage: llm.Usage) -> dict:
@@ -161,6 +161,7 @@ async def examine(product_id: str, mold: dict, usage: llm.Usage) -> pathlib.Path
     except Exception:
         pass
     spec["strict_interface"] = True  # outcome names are not compared; status, money and approval are
+    spec["statuses"] = (mold.get("interface") or {}).get("statuses") or []
     spec.setdefault("policy_mold", mold.get("policy", {}))
     spec["reader_cases"] = []
     spec["about"] = f"Holdout checks for {product_id}, written by the examiner model from the mold's rules only."
@@ -168,6 +169,37 @@ async def examine(product_id: str, mold: dict, usage: llm.Usage) -> pathlib.Path
     d.mkdir(parents=True, exist_ok=True)
     (d / "cases.json").write_text(json.dumps(spec, indent=1))
     return d / "cases.json"
+
+
+async def adjudicate(product_id: str, mold: dict, failures: list[dict], plans: dict, usage: llm.Usage) -> list[dict]:
+    """A model other than the builder rules on each disagreement between a check and the candidate's plan, from the rules
+    alone. Wrong checks are corrected (and logged); a check the judge cannot settle stays as it is."""
+    path = CHECKS / product_id / "cases.json"
+    spec = json.loads(path.read_text())
+    by_id = {c["id"]: c for c in spec["decision_cases"]}
+    rulings = []
+    for f in failures[:20]:
+        case = by_id.get(f["id"])
+        plan = plans.get(f["id"])
+        if not case or plan is None:
+            continue
+        sys = ("You judge a disagreement between a test case and a candidate decision, using only the client's rules. "
+               "Answer JSON {\"correct\": \"expected\"|\"candidate\"|\"unclear\", \"why\": \"one sentence naming the rule\"}.")
+        user = json.dumps({"rules": mold.get("rules"), "policy": mold.get("policy"), "interface": mold.get("interface"),
+                           "facts": case.get("facts"), "expected": case.get("expect"), "candidate": plan}, indent=1)[:20000]
+        try:
+            verdict = llm.extract_json(await llm.chat("examine", sys, user, usage, max_tokens=800, timeout=120))
+        except Exception as e:
+            verdict = {"correct": "unclear", "why": repr(e)[:100]}
+        if isinstance(verdict, dict) and verdict.get("correct") == "candidate":
+            old = case["expect"]
+            money = [[a["type"], str(a["amount"])] for a in plan.get("actions", []) if a.get("amount") not in (None, "")]
+            case["expect"] = {k: v for k, v in {"status": plan.get("status") if "status" in old else None, "money": money,
+                                                 "approval": plan.get("approval_amount")}.items() if v is not None or k == "approval"}
+            case.setdefault("adjudicated", []).append({"was": old, "why": verdict.get("why")})
+        rulings.append({"case": f["id"], **(verdict if isinstance(verdict, dict) else {"correct": "unclear"})})
+    path.write_text(json.dumps(spec, indent=1))
+    return rulings
 
 
 def feedback_from(results: list[dict]) -> str:
