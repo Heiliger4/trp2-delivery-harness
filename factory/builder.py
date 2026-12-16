@@ -51,7 +51,7 @@ def _services_doc(tools: dict) -> str:
         if name in ("view", "ask_person", "mark_build_complete", "report_change_live", "practice_reset"):
             continue
         props = (t.get("inputSchema") or {}).get("properties", {})
-        out.append(f"- {name}({', '.join(f'{k}: {v.get('type', '?')}' for k, v in props.items())}): {(t.get('description') or '')[:200]}")
+        out.append(f"- {name}({', '.join(f'{k}: {v.get('type', '?')}' for k, v in props.items())}): {(t.get('description') or '')[:900]}")
     return "\n".join(out)
 
 

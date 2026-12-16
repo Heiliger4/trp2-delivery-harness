@@ -956,3 +956,4 @@
 {"ts": "2026-12-16T17:41:21Z", "event": "poll_error", "worker": 2, "error": "ReadTimeout('')"}
 {"ts": "2026-12-16T17:41:22Z", "event": "poll_error", "worker": 0, "error": "ReadTimeout('')"}
 {"ts": "2026-12-16T17:49:35Z", "event": "poll_error", "worker": 1, "error": "ReadTimeout('')"}
+{"ts": "2026-12-16T18:46:32Z", "event": "poll_error", "worker": 1, "error": "ReadTimeout('')"}

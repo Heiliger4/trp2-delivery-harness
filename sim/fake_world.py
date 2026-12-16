@@ -193,6 +193,9 @@ def call(tool, a):
     raise KeyError(tool)
 
 
+DESCRIPTIONS = json.load(open(__import__("pathlib").Path(__file__).with_name("real_tool_descriptions.json")))
+
+
 async def mcp(req: Request):
     msg = json.loads(await req.body())
     mid = msg.get("id")
@@ -204,7 +207,7 @@ async def mcp(req: Request):
                                                                      "serverInfo": {"name": "fake-world", "version": "0"}}},
                             headers={"Mcp-Session-Id": "s1"})
     if m == "tools/list":
-        return JSONResponse({"jsonrpc": "2.0", "id": mid, "result": {"tools": [{"name": k, "inputSchema": v} for k, v in TOOLS.items()]}})
+        return JSONResponse({"jsonrpc": "2.0", "id": mid, "result": {"tools": [{"name": k, "description": DESCRIPTIONS.get(k, ""), "inputSchema": v} for k, v in TOOLS.items()]}})
     p = msg["params"]
     try:
         args = p.get("arguments") or {}
