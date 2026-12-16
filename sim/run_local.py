@@ -118,6 +118,9 @@ async def main():
             for k, v in exp_status.items():
                 if state["status"].get(k) != v:
                     fails.append(f"{k} status {state['status'].get(k)} != {v}")
+            gift = [e for e in state["effects"] if e["tool"] == "payments_credit" and e["args"]["order_id"] == "HT-1007"]
+            if not gift or gift[0]["args"]["customer"] != "cus_recipient":
+                fails.append(f"gift credit went to {gift[0]['args']['customer'] if gift else None}, not the recipient")
             if not state["changes"]:
                 fails.append("change not reported live")
             if "167.20" not in " ".join(state["replies"].get("T23", [])):

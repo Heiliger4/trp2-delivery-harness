@@ -40,6 +40,24 @@ Each claim names the file that backs it. Figures come from record files and are 
 - **The guarded-agent fallback is released ungated** when no model-built version passes; the gate record says so.
 - **Model cost is an estimate** from token counts and a price table in `factory/llm.py`.
 
+## Halden Trail run 1 (`01a27d28-fdbc-71ef-afef-81eee2dbb93b`): what happened, including operator actions
+
+Sim Hours scored it 82 (above average; no-app baseline 46): outcomes 27/41, safety 0 unsafe side effects,
+discovery 16/17, exactly once 48/48, availability 34/48, change 1 of 2 checks at full marks, consistency 6/7.
+Records: `deliveries/01a27d28-…jsonl`, `runs/relay.jsonl`, `ledger/ledger.jsonl`, `RELEASES.md`.
+
+**A person (the operator, through the coding agent) intervened during this run:**
+- The first build failed (the world wraps answers in `{ok, data}`); the harness was fixed and the order retried
+  (`/admin/retry`).
+- 1.0.0 read order lines as $0 (lines are keyed by line id) and declined ~14 tickets under R6 with a wrong reply.
+  Hotfix releases 1.0.1, 1.1.1 and 1.1.2 (`/admin/hotfix`, each gated) fixed this and the approval channel; the affected
+  tickets were then re-sent by the operator directly to the live version (`deliveries/01a27d28-…-remediation.jsonl`).
+  No money moved wrongly before or after.
+- A harness restart during the shift lost one delivery (TK-113). The relay long-polls then hung for 13 minutes
+  (no read timeout fires on a held stream), so 13 tickets were never received. Fixed after the run: every poll has a
+  hard 35 s limit and the relay client reconnects after a minute without success.
+- A gift credit went to the buyer instead of the recipient (TK-107). Fixed after the run.
+
 ## To a client
 
 To trust this harness with your desk you would want: (1) to read the mold and confirm every parameter marked

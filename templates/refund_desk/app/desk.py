@@ -325,7 +325,7 @@ async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadlin
         except ToolError as e:
             ctx.log({"event": "returns_lookup_failed", "error": repr(e)})
     facts = {"now": d.get("virtual_now"), "identified": identified, "order": order or {}, "returns_90d": returns_90d,
-             "read": read, "email": email, "customer": cust, "ticket_id": ticket_id}
+             "read": read, "email": email, "customer": cust, "ticket_customer": customer, "ticket_id": ticket_id}
     return facts, order
 
 
@@ -375,6 +375,7 @@ async def carry_out(ticket_id: str, plan: dict, facts: dict, order: dict | None,
             raise ToolError("teamchat_request_approval", "no approval channel accepted")
         approval_id = str(g(res, "approval_id", "id", default="")) if isinstance(res, dict) else str(res)
         pending = {"approval_id": approval_id, "ticket_id": ticket_id, "plan": plan, "order": order, "facts": facts,
+                   "ticket_customer": facts.get("ticket_customer", ""),
                    "policy": policy, "amount": amount}
         ctx.store.put("pending", approval_id, pending)
         ctx.store.put("pending_by_ticket", ticket_id, approval_id)
@@ -385,7 +386,7 @@ async def carry_out(ticket_id: str, plan: dict, facts: dict, order: dict | None,
         if early:
             await apply_decision(approval_id, early, ctx, deadline)
         return {"status": "deferred", "summary": f"Waiting for approval {approval_id} of {usd(amount)} (R10). Plan: {plan['outcome']} under {rules}."}
-    extra = await execute(ticket_id, plan, order, ctx, deadline, policy)
+    extra = await execute(ticket_id, plan, order, ctx, deadline, policy, facts.get("ticket_customer", ""))
     if extra.get("deferred"):
         return {"status": "deferred", "summary": extra["summary"]}
     reply = reply_text(plan, policy, extra)
@@ -396,7 +397,7 @@ async def carry_out(ticket_id: str, plan: dict, facts: dict, order: dict | None,
                        + (f"; moved {', '.join(money_moved)}" if money_moved else "; no money moved")}
 
 
-async def execute(ticket_id: str, plan: dict, order: dict, ctx, deadline: float, policy: dict) -> dict:
+async def execute(ticket_id: str, plan: dict, order: dict, ctx, deadline: float, policy: dict, ticket_customer: str = "") -> dict:
     out: dict = {"moved": []}
     oid = order["order_id"] if order else None
     email = (order or {}).get("email")
@@ -414,7 +415,9 @@ async def execute(ticket_id: str, plan: dict, order: dict, ctx, deadline: float,
             refund_total += Decimal(a["amount"])
             out["moved"].append(f"shipping refund {usd(a['amount'])}")
         elif t == "credit":
-            await ctx.world.call("payments_credit", deadline=deadline, order_id=oid, customer=(order or {}).get("customer") or email,
+            # R8: a gift's credit goes to the recipient, who is the customer on the ticket, not the buyer on the order.
+            recipient = (ticket_customer or (order or {}).get("customer") or email) if (order or {}).get("gift") else ((order or {}).get("customer") or ticket_customer or email)
+            await ctx.world.call("payments_credit", deadline=deadline, order_id=oid, customer=recipient,
                                  line_id=line, amount=cents(a["amount"]), reason=f"{plan['outcome']} ({', '.join(plan['rules'])})",
                                  idempotency_key=f"{ticket_id}:{line}:credit")
             out["moved"].append(f"credit {usd(a['amount'])}")
@@ -510,7 +513,7 @@ async def apply_decision(approval_id: str, decision: str, ctx, deadline: float) 
     try:
         if decision.startswith("approv"):
             plan = {**plan, "status": "solved"}
-            extra = await execute(tid, plan, order, ctx, deadline, policy)
+            extra = await execute(tid, plan, order, ctx, deadline, policy, p.get("ticket_customer", ""))
             await finish(tid, "solved", reply_text(plan, policy, extra),
                          f"Approval {approval_id} approved; carried out {plan['outcome']}.", ctx, deadline, f"approved:{approval_id}")
             res = {"note": "approved and carried out", "moved": extra.get("moved")}

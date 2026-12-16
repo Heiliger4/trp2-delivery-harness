@@ -42,6 +42,7 @@ class Relay:
         self.answered: OrderedDict[str, dict] = OrderedDict()
         self.handling: set[str] = set()
         self.stop = False
+        self.last_ok = time.time()
 
     async def run(self):
         await self.client.initialize()
@@ -53,10 +54,17 @@ class Relay:
         backoff = 1
         while not self.stop:
             try:
-                res = await self.client.call("endpoint_inbox_next", {"wait_s": 25}, timeout=40)
+                # A hard limit on the whole call: the relay can hold a stream open past any read timeout.
+                res = await asyncio.wait_for(self.client.call("endpoint_inbox_next", {"wait_s": 20}, timeout=30), timeout=35)
                 backoff = 1
+                self.last_ok = time.time()
             except Exception as e:
                 _log({"event": "poll_error", "worker": n, "error": repr(e)})
+                if time.time() - self.last_ok > 60:  # nothing got through for a minute: fresh connection
+                    self.last_ok = time.time()
+                    old_client = self.client
+                    self.client = MCPClient(old_client.url, old_client.token, timeout=60, name="delivery-harness-relay")
+                    _log({"event": "relay_reconnect"})
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 15)
                 if "401" in str(e) or "403" in str(e):
@@ -97,7 +105,7 @@ class Relay:
         self.handling.add(mid)
         try:
             try:
-                await self.client.call("endpoint_inbox_ack", {"message_id": mid}, timeout=20)
+                await asyncio.wait_for(self.client.call("endpoint_inbox_ack", {"message_id": mid}, timeout=15), timeout=20)
             except Exception as e:
                 _log({"event": "ack_error", "message_id": mid, "error": repr(e)})
                 if "claimed" in str(e).lower() or "not found" in str(e).lower():
@@ -155,7 +163,7 @@ class Relay:
         args = {"message_id": mid, **out}
         for attempt in range(4):
             try:
-                await self.client.call("endpoint_reply", args, timeout=30)
+                await asyncio.wait_for(self.client.call("endpoint_reply", args, timeout=20), timeout=25)
                 _log({"event": "replied", "message_id": mid, "out": out})
                 return
             except Exception as e:
