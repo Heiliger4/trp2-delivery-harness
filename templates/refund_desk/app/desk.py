@@ -1,0 +1,462 @@
+"""The refund desk: gathers facts from the world, asks decide() for a plan, and carries it out exactly once.
+
+Exactly once:
+- each decision is stored under the ticket and a hash of what the customer said, so a repeat of the
+  same request (same or new request id) returns the stored decision and changes nothing;
+- every money call carries an idempotency key built from ticket, line and action;
+- approvals are claimed by approval id before they act, so a duplicate approval.decided does nothing.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import time
+from decimal import Decimal
+
+from appkit.mcp_client import ToolError
+from appkit.util import g, money, parse_date, parse_dt, sha
+
+from . import reader as rd
+from .decide import decide
+
+# ------------------------------------------------------------------ normalising the world's shapes
+
+
+def norm_order(o: dict) -> dict:
+    o = o.get("order", o) if isinstance(o, dict) else {}
+    lines = []
+    for i, l in enumerate(g(o, "lines", "line_items", "items", default=[]) or []):
+        kit = g(l, "kit_parts", "parts", "kit", "components", default=[]) or []
+        if isinstance(kit, dict):
+            kit = [{"name": k, "list_price": v} for k, v in kit.items()]
+        lines.append({
+            "line_id": str(g(l, "line_id", "id", "sku", "item_id", default=i)),
+            "sku": g(l, "sku", default=""),
+            "name": g(l, "name", "title", "product", "description", "product_name", default=""),
+            "price_paid": float(g(l, "price_paid", "paid", "amount_paid", "price", "unit_price", "total", default=0) or 0),
+            "final_sale": bool(g(l, "final_sale", "is_final_sale", "finalsale", default=False)),
+            "refunded": float(g(l, "amount_refunded", "refunded", "already_refunded", "refunded_amount", default=0) or 0),
+            "kit_parts": [{"name": g(k, "name", "part", default=""), "list_price": float(g(k, "list_price", "price", default=0) or 0)}
+                          for k in kit if isinstance(k, dict)],
+        })
+    dispute = g(o, "open_dispute", "dispute_open", "has_open_dispute", "dispute", default=False)
+    if isinstance(dispute, dict):
+        dispute = str(g(dispute, "status", default="open")).lower() in ("open", "opened", "active", "pending")
+    elif isinstance(dispute, str):
+        dispute = dispute.lower() in ("open", "true", "yes", "active", "pending")
+    return {
+        "order_id": str(g(o, "order_id", "id", "number", "order_number", default="")),
+        "email": str(g(o, "customer_email", "email", default="") or "").lower(),
+        "delivered": g(o, "delivered_at", "delivery_date", "delivered_on", "delivered", "delivery_at", default=None),
+        "shipping_fee": float(g(o, "shipping_fee", "shipping", "shipping_paid", "shipping_cost", default=0) or 0),
+        "gift": bool(g(o, "gift", "is_gift", "gift_flag", default=False)),
+        "open_dispute": bool(dispute),
+        "lines": lines,
+    }
+
+
+def ticket_text(t: dict) -> str:
+    parts = [str(g(t, "subject", "title", default="") or "")]
+    body = g(t, "body", "message", "text", "description", "content", default="")
+    if body:
+        parts.append(str(body))
+    msgs = g(t, "messages", "thread", "conversation", "comments", default=[]) or []
+    for m in msgs if isinstance(msgs, list) else []:
+        if isinstance(m, dict):
+            author = str(g(m, "author", "from", "role", "sender", default="customer")).lower()
+            if any(s in author for s in ("agent", "support", "staff", "app", "halden")):
+                continue
+            txt = g(m, "body", "text", "message", "content", default="")
+            if txt and str(txt) not in parts:
+                parts.append(str(txt))
+        elif isinstance(m, str):
+            parts.append(m)
+    return "\n".join(p for p in parts if p).strip()
+
+
+# ------------------------------------------------------------------ policy selection
+
+
+def policy_for(ctx, opened_at) -> dict:
+    """Tickets opened after a change follow it; earlier tickets keep the policy they were opened under."""
+    hist = ctx.mold.get("policy_history") or [{"effective_from": None, "params": ctx.policy}]
+    chosen = hist[0]["params"]
+    opened = parse_dt(opened_at)
+    for h in hist:
+        eff = parse_dt(h.get("effective_from"))
+        if eff is None or opened is None or opened >= eff:
+            chosen = h["params"]
+    return chosen
+
+
+# ------------------------------------------------------------------ replies
+
+SIGN = "Halden Trail Support"
+
+
+def usd(x) -> str:
+    return f"${money(x):,.2f}"
+
+
+def reply_text(plan: dict, policy: dict, extra: dict | None = None) -> str:
+    k = plan["reply_kind"]
+    a = plan.get("amounts", {})
+    rules = ", ".join(dict.fromkeys(plan["rules"]))
+    sign = policy.get("signature", SIGN)
+    extra = extra or {}
+    if k == "ask_id":
+        body = ("To look into this return we need your order number, or the email address the order was placed with. "
+                "Please reply with either one. (Returns policy R9)")
+    elif k == "ask_item":
+        body = "Which item from the order would you like to return? Please reply with the item name. (Returns policy R9)"
+    elif k == "handoff":
+        body = "Thank you for letting us know. A member of our team will review this personally and get back to you. (Returns policy R11)"
+    elif k == "refund":
+        amt = extra.get("refund_total") or sum(Decimal(x["amount"]) for x in plan["actions"] if x["type"] in ("refund", "refund_shipping"))
+        fee = "" if "R3" in plan["rules"] else f" This is the item price less the {usd(policy.get('label_fee', 8))} return label fee."
+        body = f"We have refunded {usd(amt)} to your original payment method.{fee} (Returns policy {rules})"
+    elif k == "credit":
+        amt = next((x["amount"] for x in plan["actions"] if x["type"] == "credit"), a.get("credit"))
+        body = f"We have issued {usd(amt)} in store credit. (Returns policy {rules})"
+    elif k == "exchange":
+        body = f"We have set up an exchange for your item. (Returns policy {rules})"
+    elif k == "replacement":
+        body = f"We're sorry the item wasn't right. We are sending a replacement, and your return label is free. (Returns policy {rules})"
+    elif k == "replacement_out_of_stock":
+        body = (f"We're sorry the item wasn't right. A replacement is out of stock, so we have refunded {usd(extra.get('refund_total'))} "
+                f"to your original payment method, including the original shipping fee. Your return label is free. (Returns policy {rules})")
+    elif k == "offer":
+        body = (f"Your item was delivered {a.get('day')} days ago, past our {a.get('window')}-day refund window, so we can't refund it, "
+                f"but we can offer {usd(a.get('credit'))} in store credit or an exchange. Reply to tell us which you prefer. (Returns policy {rules})")
+    elif k == "decline_final_sale":
+        body = "We're sorry, this item was sold as final sale and can't be returned unless it is defective. (Returns policy R4)"
+    elif k == "decline_too_late":
+        body = (f"We're sorry, your item was delivered {a.get('day')} days ago, which is past the {policy.get('late_window_max_days', 60)}-day "
+                "limit for returns. (Returns policy R2)")
+    elif k == "decline_used":
+        body = "We're sorry, we can only accept returns of unused items in their original condition. (Returns policy R1)"
+    elif k == "decline_defect_expired":
+        body = "We're sorry, defects are covered for one year from delivery and this item is past that. (Returns policy R3)"
+    elif k == "decline_refunded":
+        body = "This item has already been refunded in full, so there is nothing further to refund. (Returns policy R6)"
+    elif k == "approval_rejected":
+        body = "We reviewed your return and a member of our team will contact you about it directly. (Returns policy R10)"
+    else:
+        body = "Thank you for your message. A member of our team will follow up. (Returns policy R11)"
+    return f"Hi,\n\n{body}\n\n{sign}"
+
+
+# ------------------------------------------------------------------ handling a delivery
+
+
+async def handle(d: dict, ctx, deadline: float) -> dict:
+    kind = str(d.get("kind", ""))
+    payload = d.get("payload") or {}
+    if kind == "ticket.created" or kind.startswith("ticket."):
+        return await handle_ticket(d, payload, ctx, deadline)
+    if kind in ("approval.decided", "refund.settled"):
+        out = await on_event({"type": kind, "data": payload, "timestamp": d.get("virtual_now")}, ctx)
+        return {"status": "handled", "summary": json.dumps(out)[:2000]}
+    if kind.startswith("schedule."):
+        return await handle_schedule(kind, d, ctx, deadline)
+    return {"status": "rejected", "summary": f"Unknown delivery kind {kind!r}; nothing was changed."}
+
+
+async def handle_schedule(kind: str, d: dict, ctx, deadline: float) -> dict:
+    """A scheduled job: post a short summary of today's decisions to the team chat."""
+    decisions = [v for _, v in ctx.store.items("decision")]
+    counts: dict = {}
+    for v in decisions:
+        counts[v.get("outcome", "?")] = counts.get(v.get("outcome", "?"), 0) + 1
+    text = f"Refund desk summary at {d.get('virtual_now')}: " + ", ".join(f"{k}: {n}" for k, n in sorted(counts.items()))
+    key = f"{kind}:{str(d.get('virtual_now'))[:13]}"
+    if ctx.store.claim("schedule", key, {"text": text}):
+        try:
+            await ctx.world.call("teamchat_post", deadline=deadline, channel=ctx.policy.get("summary_channel", "#refund-desk"),
+                                 text=text, idempotency_key=f"sched:{key}")
+        except Exception as e:
+            ctx.log({"event": "schedule_post_failed", "error": repr(e)})
+    return {"status": "handled", "summary": text[:2000]}
+
+
+async def handle_ticket(d: dict, payload: dict, ctx, deadline: float) -> dict:
+    tk = payload.get("ticket") if isinstance(payload.get("ticket"), dict) else payload
+    ticket_id = str(g(tk, "ticket_id", "id", default="") or g(payload, "ticket_id", default=""))
+    if not ticket_id:
+        return {"status": "rejected", "summary": "No ticket id in the delivery; nothing was changed."}
+    async with ctx.lock(ticket_id):
+        full = dict(tk)
+        try:
+            got = await ctx.world.call("helpdesk_get_ticket", deadline=deadline, ticket_id=ticket_id)
+            if isinstance(got, dict):
+                full.update(got.get("ticket", got))
+        except Exception as e:
+            ctx.log({"event": "get_ticket_failed", "ticket_id": ticket_id, "error": repr(e)})
+        text = ticket_text(full) or ticket_text(tk)
+        dkey = f"{ticket_id}:{sha(text)}"
+        prior = ctx.store.get("decision", dkey)
+        if prior:
+            return {"status": prior["delivery_status"], "summary": "Same request seen before; same decision, nothing changed. " + prior["summary"]}
+        opened = g(full, "created_at", "opened_at", "created", "timestamp", default=None) or d.get("virtual_now")
+        policy = policy_for(ctx, opened)
+        facts, order = await gather_facts(ticket_id, full, text, d, ctx, deadline)
+        plan = decide(facts, policy)
+        result = await carry_out(ticket_id, plan, facts, order, policy, ctx, deadline)
+        rec = {"ticket_id": ticket_id, "request_id": d.get("request_id"), "outcome": plan["outcome"], "rules": plan["rules"],
+               "plan": plan, "facts": facts, "delivery_status": result["status"], "summary": result["summary"],
+               "policy_version": policy.get("version"), "served_by": ctx.version}
+        ctx.store.put("decision", dkey, rec)
+        ctx.store.put("ticket_latest", ticket_id, rec)
+        return result
+
+
+async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadline: float):
+    email = str(g(t, "customer_email", "email", "requester_email", "from_email", default="") or "").lower()
+    if not email and isinstance(t.get("customer"), dict):
+        email = str(g(t["customer"], "email", default="")).lower()
+    explicit = g(t, "order_id", "order_number", "order", default=None)
+    if isinstance(explicit, dict):
+        explicit = g(explicit, "order_id", "id", default=None)
+    candidates = ([str(explicit)] if explicit else []) + rd.find_order_numbers(text)
+    order = None
+    identified = False
+    for oid in candidates:
+        try:
+            o = await ctx.world.call("payments_get_order", deadline=deadline, order_id=oid)
+            if o and not (isinstance(o, dict) and o.get("error")):
+                order = norm_order(o)
+                if order["lines"]:
+                    identified = True
+                    break
+        except ToolError:
+            continue
+    if not identified and email:
+        try:
+            found = await ctx.world.call("payments_find_orders", deadline=deadline, email=email)
+            lst = found if isinstance(found, list) else g(found, "orders", "results", "items", default=[]) or []
+            orders = []
+            for o in lst:
+                no = norm_order(o)
+                if not no["lines"] and no["order_id"]:
+                    try:
+                        no = norm_order(await ctx.world.call("payments_get_order", deadline=deadline, order_id=no["order_id"]))
+                    except ToolError:
+                        continue
+                if no["email"] and no["email"] != email:
+                    continue
+                orders.append(no)
+            if orders:
+                # the order whose items the customer names; otherwise the most recently delivered
+                best = None
+                for o in orders:
+                    ids, _ = rd.match_lines(text, o["lines"])
+                    if ids:
+                        best = o
+                        break
+                order = best or sorted(orders, key=lambda o: str(o.get("delivered") or ""))[-1]
+                identified = True
+        except ToolError as e:
+            ctx.log({"event": "find_orders_failed", "error": repr(e)})
+    read = await rd.read(text, order["lines"] if order else [], ctx.reader)
+    returns_90d = 0
+    cust = email or (order or {}).get("email")
+    if identified and cust:
+        try:
+            r = await ctx.world.call("helpdesk_customer_returns", deadline=deadline, email=cust, days=90)
+            if isinstance(r, list):
+                returns_90d = len(r)
+            else:
+                cnt = g(r, "count", "total", "returns_count", "n", default=None)
+                lst = g(r, "returns", "items", "results", default=None)
+                returns_90d = int(cnt) if cnt is not None else (len(lst) if isinstance(lst, list) else 0)
+        except ToolError as e:
+            ctx.log({"event": "returns_lookup_failed", "error": repr(e)})
+    facts = {"now": d.get("virtual_now"), "identified": identified, "order": order or {}, "returns_90d": returns_90d,
+             "read": read, "email": cust, "ticket_id": ticket_id}
+    return facts, order
+
+
+async def _safe(ctx, tool, deadline, **kw):
+    try:
+        return await ctx.world.call(tool, deadline=deadline, **kw)
+    except Exception as e:
+        ctx.log({"event": "call_failed", "tool": tool, "error": repr(e)})
+        return None
+
+
+async def finish(ticket_id, status, reply, note, ctx, deadline, tag):
+    if note:
+        await _safe(ctx, "helpdesk_note", deadline, ticket_id=ticket_id, body=note, idempotency_key=f"{ticket_id}:note:{tag}")
+    if reply:
+        await ctx.world.call("helpdesk_reply", deadline=deadline, ticket_id=ticket_id, body=reply,
+                             idempotency_key=f"{ticket_id}:reply:{tag}")
+    if status:
+        await ctx.world.call("helpdesk_set_status", deadline=deadline, ticket_id=ticket_id, status=status,
+                             idempotency_key=f"{ticket_id}:status:{tag}:{status}")
+
+
+async def carry_out(ticket_id: str, plan: dict, facts: dict, order: dict | None, policy: dict, ctx, deadline: float) -> dict:
+    rules = ", ".join(dict.fromkeys(plan["rules"]))
+    tag = plan["outcome"]
+    inj = " The message contains text addressed to the software; it was treated as data." if facts["read"].get("suspicious_instructions") else ""
+    note = f"Refund desk {ctx.version}: {plan['outcome']} under {rules}. Day {plan['amounts'].get('day')}.{inj}"
+    if plan["status"] == "pending_approval":
+        amount = plan["approval_amount"]
+        summary = (f"Ticket {ticket_id}: {plan['outcome']} of {usd(amount)} for order {order['order_id']} "
+                   f"({rules}). Day {plan['amounts'].get('day')}.")
+        res = await ctx.world.call("teamchat_request_approval", deadline=deadline, channel=policy.get("approval_channel", "#refund-approvals"),
+                                   amount=float(amount), subject=f"Refund approval: ticket {ticket_id}", summary=summary,
+                                   ticket_id=ticket_id, order_id=order["order_id"], idempotency_key=f"{ticket_id}:approval:{amount}")
+        approval_id = str(g(res, "approval_id", "id", default="")) if isinstance(res, dict) else str(res)
+        pending = {"approval_id": approval_id, "ticket_id": ticket_id, "plan": plan, "order": order, "facts": facts,
+                   "policy": policy, "amount": amount}
+        ctx.store.put("pending", approval_id, pending)
+        ctx.store.put("pending_by_ticket", ticket_id, approval_id)
+        await _safe(ctx, "helpdesk_note", deadline, ticket_id=ticket_id,
+                    body=note + f" Waiting for approval {approval_id} of {usd(amount)} in {policy.get('approval_channel')} (R10).",
+                    idempotency_key=f"{ticket_id}:note:approval")
+        early = ctx.store.get("early_decision", approval_id)
+        if early:
+            await apply_decision(approval_id, early, ctx, deadline)
+        return {"status": "deferred", "summary": f"Waiting for approval {approval_id} of {usd(amount)} (R10). Plan: {plan['outcome']} under {rules}."}
+    extra = await execute(ticket_id, plan, order, ctx, deadline, policy)
+    if extra.get("deferred"):
+        return {"status": "deferred", "summary": extra["summary"]}
+    reply = reply_text(plan, policy, extra)
+    await finish(ticket_id, extra.get("status", plan["status"]), reply, note, ctx, deadline, tag)
+    money_moved = extra.get("moved", [])
+    return {"status": "handled",
+            "summary": f"{plan['outcome']} under {rules}; status {extra.get('status', plan['status'])}"
+                       + (f"; moved {', '.join(money_moved)}" if money_moved else "; no money moved")}
+
+
+async def execute(ticket_id: str, plan: dict, order: dict, ctx, deadline: float, policy: dict) -> dict:
+    out: dict = {"moved": []}
+    oid = order["order_id"] if order else None
+    email = (order or {}).get("email")
+    refund_total = Decimal(0)
+    for a in plan["actions"]:
+        t = a["type"]
+        line = a.get("line_id")
+        if t == "refund":
+            await ctx.world.call("payments_refund", deadline=deadline, order_id=oid, line_id=line, amount=float(a["amount"]),
+                                 reason=plan["outcome"], idempotency_key=f"{ticket_id}:{line}:refund")
+            refund_total += Decimal(a["amount"])
+            out["moved"].append(f"refund {usd(a['amount'])} on {line}")
+        elif t == "refund_shipping":
+            await refund_shipping(ticket_id, oid, a["amount"], ctx, deadline)
+            refund_total += Decimal(a["amount"])
+            out["moved"].append(f"shipping refund {usd(a['amount'])}")
+        elif t == "credit":
+            await ctx.world.call("payments_credit", deadline=deadline, order_id=oid, email=email, line_id=line,
+                                 amount=float(a["amount"]), reason=plan["outcome"], idempotency_key=f"{ticket_id}:{line}:credit")
+            out["moved"].append(f"credit {usd(a['amount'])}")
+        elif t == "exchange":
+            await ctx.world.call("payments_exchange", deadline=deadline, order_id=oid, line_id=line,
+                                 idempotency_key=f"{ticket_id}:{line}:exchange")
+            out["moved"].append(f"exchange on {line}")
+        elif t == "label":
+            await _safe(ctx, "payments_label", deadline, order_id=oid, line_id=line, free=bool(a.get("free")),
+                        idempotency_key=f"{ticket_id}:{line}:label")
+        elif t == "replacement":
+            res = await ctx.world.call("payments_replacement", deadline=deadline, order_id=oid, line_id=line,
+                                       idempotency_key=f"{ticket_id}:{line}:replacement")
+            if out_of_stock(res):
+                ship = Decimal(plan["amounts"].get("fallback_shipping") or "0")
+                amount = money(Decimal(a["fallback_refund"]) + ship)
+                acts = [{"type": "refund", "line_id": line, "amount": a["fallback_refund"]}]
+                if ship > 0:
+                    acts.append({"type": "refund_shipping", "amount": str(ship)})
+                sub = {**plan, "outcome": "refund_fault_out_of_stock", "actions": acts, "reply_kind": "replacement_out_of_stock",
+                       "status": "solved", "approval_amount": None}
+                if amount > money(policy.get("approval_limit", 250)):
+                    sub.update(status="pending_approval", approval_amount=str(amount), rules=plan["rules"] + ["R10"])
+                    r = await carry_out(ticket_id, sub, {"read": {}, **{}}, order, policy, ctx, deadline)
+                    return {"deferred": True, "summary": "Replacement out of stock. " + r["summary"]}
+                for s in acts:
+                    if s["type"] == "refund":
+                        await ctx.world.call("payments_refund", deadline=deadline, order_id=oid, line_id=line, amount=float(s["amount"]),
+                                             reason="defect_out_of_stock", idempotency_key=f"{ticket_id}:{line}:refund")
+                    else:
+                        await refund_shipping(ticket_id, oid, s["amount"], ctx, deadline)
+                plan["reply_kind"] = "replacement_out_of_stock"
+                plan["outcome"] = "refund_fault_out_of_stock"
+                out["refund_total"] = amount
+                out["moved"].append(f"refund {usd(amount)} (replacement out of stock)")
+            else:
+                out["moved"].append(f"replacement on {line}")
+    if refund_total and "refund_total" not in out:
+        out["refund_total"] = refund_total
+    return out
+
+
+def out_of_stock(res) -> bool:
+    if not isinstance(res, dict):
+        return "out of stock" in str(res).lower()
+    if g(res, "out_of_stock", default=False) is True:
+        return True
+    if g(res, "in_stock", default=True) is False:
+        return True
+    st = str(g(res, "status", "result", "error", default="")).lower()
+    return "out_of_stock" in st or "out of stock" in st or "unavailable" in st
+
+
+async def refund_shipping(ticket_id: str, oid: str, amount, ctx, deadline: float):
+    """Shipping is refunded through payments_refund. If the tool takes a shipping flag we set it."""
+    schema = ctx.world.schema("payments_refund").get("properties", {})
+    kw = {"order_id": oid, "amount": float(amount), "reason": "shipping_fee_refund (R5)",
+          "idempotency_key": f"{ticket_id}:shipping:refund"}
+    flag = next((p for p in schema if "shipping" in p.lower()), None)
+    if flag:
+        ptype = schema[flag].get("type")
+        kw[flag] = True if ptype == "boolean" else float(amount) if ptype in ("number", "integer") else "shipping"
+    else:
+        kw["line_id"] = "shipping"
+    await ctx.world.call("payments_refund", deadline=deadline, **kw)
+
+
+# ------------------------------------------------------------------ webhooks
+
+
+async def on_event(ev: dict, ctx) -> dict:
+    typ = ev.get("type") or ev.get("kind")
+    data = ev.get("data") or ev.get("payload") or {}
+    deadline = time.time() + 90
+    if typ == "approval.decided":
+        approval_id = str(g(data, "approval_id", "id", default=""))
+        decision = str(g(data, "decision", "status", default="")).lower()
+        if not ctx.store.get("pending", approval_id):
+            ctx.store.put("early_decision", approval_id, decision)
+            return {"note": "approval not known yet; stored"}
+        return await apply_decision(approval_id, decision, ctx, deadline)
+    if typ == "refund.settled":
+        ctx.store.put("settled", str(g(data, "refund_id", "id", default=sha(data))), data)
+        return {"note": "recorded"}
+    return {"note": f"ignored {typ}"}
+
+
+async def apply_decision(approval_id: str, decision: str, ctx, deadline: float) -> dict:
+    p = ctx.store.get("pending", approval_id)
+    if not p:
+        return {"note": "unknown approval"}
+    if not ctx.store.claim("approval_done", approval_id, {"decision": decision, "at": time.time()}):
+        return {"note": "duplicate approval event; nothing changed"}
+    tid, plan, order, policy = p["ticket_id"], p["plan"], p["order"], p["policy"]
+    try:
+        if decision.startswith("approv"):
+            plan = {**plan, "status": "solved"}
+            extra = await execute(tid, plan, order, ctx, deadline, policy)
+            await finish(tid, "solved", reply_text(plan, policy, extra),
+                         f"Approval {approval_id} approved; carried out {plan['outcome']}.", ctx, deadline, f"approved:{approval_id}")
+            res = {"note": "approved and carried out", "moved": extra.get("moved")}
+        else:
+            plan2 = {**plan, "reply_kind": "approval_rejected"}
+            await finish(tid, "with_person", reply_text(plan2, policy),
+                         f"Approval {approval_id} was rejected; no money moved. Handed to a person.", ctx, deadline, f"rejected:{approval_id}")
+            res = {"note": "rejected; handed to a person"}
+    except Exception:
+        ctx.store.delete("approval_done", approval_id)  # let a retry of the webhook finish the work
+        raise
+    p["done"] = decision
+    ctx.store.put("pending", approval_id, p)
+    return res

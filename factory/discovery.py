@@ -1,0 +1,198 @@
+"""Discovery: ask the client's people, log every question and answer, and turn the answers into a mold.
+
+The question bank works with no model. When a model is configured it adds follow-up questions where an
+answer was vague. Every mold parameter carries its source: the person and the words that set it, or
+`default` with the reason the harness chose it.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import time
+
+from appkit.mcp_client import MCPClient
+
+from . import llm
+from .config import RECORDS
+
+MAX_QUESTIONS = 60
+
+BANK = [
+    ("all", "What is your role here, and what should the new software always do and never do from your side?"),
+    ("all", "Which rules, limits, amounts, percentages or deadlines apply to your area? Please list every one with its exact numbers, including any rule numbers you use."),
+    ("all", "What exceptions or unusual cases should the software watch for, and which of them must go to a person instead?"),
+    ("all", "When does a decision need a person's approval, at what amount or condition exactly, and through which channel?"),
+    ("all", "How should dates and days be counted (which day is day 0, which time zone), and what do prices include (tax, shipping, fees)?"),
+    ("all", "Is there anything you know about how this works in practice that the written request leaves out?"),
+    ("lead", "How do you measure success for this software, with numbers, and what would count as a failure?"),
+    ("lead", "Which cases do you want handed to your team rather than decided by the software?"),
+    ("finance", "Which money rules apply: fees, caps, repeat or partial refunds or payments, where money goes back to, and approval limits?"),
+    ("support", "Please walk me through each rule your team applies, one by one, with its exact conditions and outcome."),
+    ("support", "How should replies to customers be written: tone, length, what they must mention, and how they are signed?"),
+    ("support", "When information is missing from a customer's message, what should the software ask for, and what should it not do meanwhile?"),
+    ("it", "Which systems will the software use, in what mode (test or live), and what errors, outages or slow responses should it expect and how should it retry?"),
+    ("it", "How do events such as approvals reach the software, can they arrive twice or out of order, and what must be keyed for idempotency?"),
+    ("it", "Are there scheduled jobs, reports or summaries the software must produce, when, and where should they go?"),
+    ("all", "What changes often (seasonal rules, limits), and how should the software treat requests opened before and after a change?"),
+]
+
+ROLE_KEYS = {
+    "lead": ("head", "director", "manager", "owner", "vp", "chief", "operations", "lead of"),
+    "finance": ("finance", "account", "controller", "billing", "payment", "treasur"),
+    "support": ("support", "agent", "service", "desk", "team lead", "returns", "care"),
+    "it": ("it", "engineer", "system", "tech", "developer", "platform", "ops", "security"),
+}
+
+
+def role_tags(role: str) -> set[str]:
+    r = f" {role.lower()} "
+    tags = {"all"}
+    for tag, keys in ROLE_KEYS.items():
+        if any((f" {k} " in r) if k == "it" else (k in r) for k in keys):
+            tags.add(tag)
+    return tags
+
+
+class Discovery:
+    def __init__(self, world: MCPClient, product_id: str, order_id: str, run_id: str):
+        self.world = world
+        self.product_id = product_id
+        self.order_id = order_id
+        self.run_id = run_id
+        self.qa: list[dict] = []
+        self.usage = llm.Usage()
+        d = RECORDS / "conversations" / product_id
+        d.mkdir(parents=True, exist_ok=True)
+        self.log_path = d / f"{order_id}.jsonl"
+        self.asked = 0
+        self._lock = asyncio.Lock()
+
+    async def ask(self, persona: dict, question: str) -> str:
+        async with self._lock:
+            if self.asked >= MAX_QUESTIONS:
+                return ""
+            self.asked += 1
+        t0 = time.time()
+        try:
+            res = await self.world.call("ask_person", {"persona_id": persona["id"], "question": question[:500]}, timeout=90)
+            answer = res if isinstance(res, str) else (res.get("reply") or res.get("answer") or res.get("text") or json.dumps(res))
+        except Exception as e:
+            answer = f"(no answer: {e!r})"
+        rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "run_id": self.run_id, "order_id": self.order_id,
+               "persona_id": persona["id"], "persona": persona.get("name"), "role": persona.get("role"),
+               "question": question, "answer": answer, "seconds": round(time.time() - t0, 2)}
+        self.qa.append(rec)
+        with self.log_path.open("a") as f:
+            f.write(json.dumps(rec) + "\n")
+        return answer
+
+    async def run(self, view: dict, budget: int = 44, extra_questions: list[tuple[str, str]] | None = None) -> list[dict]:
+        people = view_people(view)
+        plans: dict[str, list[str]] = {}
+        for p in people:
+            tags = role_tags(p.get("role", "") + " " + p.get("name", ""))
+            plans[p["id"]] = [q for tag, q in BANK if tag in tags]
+        for pid, q in extra_questions or []:
+            plans.setdefault(pid, []).append(q)
+        # Round-robin so every person is asked something even if the budget runs out.
+        per_person = {p["id"]: p for p in people}
+
+        async def ask_all(pid):
+            for q in plans[pid][: max(3, budget // max(1, len(people)) + 2)]:
+                if self.asked >= budget:
+                    break
+                await self.ask(per_person[pid], q)
+
+        await asyncio.gather(*(ask_all(pid) for pid in plans))
+        if llm.available("discovery") and self.asked < MAX_QUESTIONS - 4:
+            await self.follow_ups(view, people)
+        self.write_markdown()
+        return self.qa
+
+    async def follow_ups(self, view, people):
+        transcript = "\n".join(f"[{x['persona_id']}] Q: {x['question']}\nA: {x['answer']}" for x in self.qa)[-12000:]
+        sys = ("You run requirements discovery for software a client ordered. Given the brief, the people and the transcript, "
+               "list up to 10 follow-up questions that would uncover rules, numbers, exceptions or edge cases still unclear. "
+               "Return JSON: [{\"persona_id\": ..., \"question\": ...}]. Each question under 400 characters.")
+        try:
+            text = await llm.chat("discovery", sys, f"Brief:\n{json.dumps(view)[:4000]}\n\nTranscript:\n{transcript}", self.usage)
+            qs = llm.extract_json(text) or []
+        except Exception:
+            return
+        ids = {p["id"]: p for p in people}
+        for q in qs[: MAX_QUESTIONS - self.asked]:
+            if isinstance(q, dict) and q.get("persona_id") in ids and q.get("question"):
+                await self.ask(ids[q["persona_id"]], q["question"])
+
+    def write_markdown(self):
+        md = [f"# Discovery for {self.product_id}", "", f"Order `{self.order_id}`, run `{self.run_id}`. {len(self.qa)} questions.", ""]
+        for x in self.qa:
+            md += [f"### {x['persona']} ({x['role']}) - {x['ts']}", "", f"**Q:** {x['question']}", "", f"**A:** {x['answer']}", ""]
+        self.log_path.with_suffix(".md").write_text("\n".join(md))
+
+
+def view_people(view: dict) -> list[dict]:
+    people = view.get("people") or view.get("personas") or view.get("persons") or []
+    if isinstance(view.get("brief"), dict) and not people:
+        people = view["brief"].get("people", [])
+    out = []
+    for p in people:
+        if isinstance(p, dict):
+            pid = p.get("id") or p.get("persona_id") or p.get("name")
+            out.append({"id": pid, "name": p.get("name", pid), "role": p.get("role", "") or p.get("title", "")})
+    return out
+
+
+# ---------------------------------------------------------------- answers -> parameters (model-free)
+
+def _num(s):
+    return float(s.replace(",", ""))
+
+
+EXTRACTORS = [
+    ("approval_limit", r"(?:above|over|more than|exceed\w*|greater than)\s*\$\s?([\d,]+(?:\.\d+)?)[^.]{0,80}approv|approv[^.]{0,80}(?:above|over|more than|exceed\w*)\s*\$\s?([\d,]+(?:\.\d+)?)", _num),
+    ("refund_window_days", r"within\s+(\d+)\s+days|(\d+)[- ]day (?:return |refund )?window", int),
+    ("late_window_max_days", r"day\s*\d+\s*(?:to|through|-|–)\s*day\s*(\d+)|after day (\d+)", int),
+    ("label_fee", r"\$\s?(\d+(?:\.\d+)?)\s*(?:return )?label fee|label fee of \$\s?(\d+(?:\.\d+)?)", _num),
+    ("incomplete_deduction_pct", r"(\d+(?:\.\d+)?)\s*%\s*deduction|deduct(?:ion of)?\s*(\d+(?:\.\d+)?)\s*%", _num),
+    ("defect_cover_days", r"covered for\s+(\d+)\s+year", lambda s: int(s) * 365),
+    ("handoff_returns_90d_over", r"more than\s+(\d+)\s+returns", int),
+    ("approval_channel", r"(#[a-z0-9][\w-]+)", str),
+    ("signature", r"sign(?:ed|s|ing)?(?: off)?(?: with| as)?\s*[\"“']([^\"”']{3,60})[\"”']", str),
+]
+
+
+def extract_params(qa: list[dict]) -> dict:
+    found: dict = {}
+    for x in qa:
+        a = x["answer"]
+        for name, pat, conv in EXTRACTORS:
+            if name in found:
+                continue
+            m = re.search(pat, a, re.I)
+            if m:
+                val = next((g for g in m.groups() if g), None)
+                if val:
+                    try:
+                        found[name] = {"value": conv(val), "source": f"{x['persona']} ({x['persona_id']}): \"{_excerpt(a, m)}\"",
+                                       "default": False}
+                    except Exception:
+                        pass
+    return found
+
+
+def _excerpt(text, m, pad=60):
+    s, e = max(0, m.start() - pad), min(len(text), m.end() + pad)
+    return text[s:e].replace("\n", " ").strip()
+
+
+def rules_from_answers(qa: list[dict]) -> list[dict]:
+    """Pull rule statements like 'R5 Shipping. ...' out of answers, keeping who said them."""
+    rules: dict = {}
+    for x in qa:
+        for m in re.finditer(r"\b(R\d{1,2})\b[:.)\s-]+([^\n]+?)(?=\s*\bR\d{1,2}\b[:.)\s-]|\n|$)", x["answer"]):
+            rid = m.group(1).upper()
+            if rid not in rules and len(m.group(2)) > 10:
+                rules[rid] = {"id": rid, "text": m.group(2).strip()[:600], "source": f"{x['persona']} ({x['persona_id']})"}
+    return sorted(rules.values(), key=lambda r: int(r["id"][1:]))
