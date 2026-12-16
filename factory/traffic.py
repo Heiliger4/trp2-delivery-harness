@@ -87,12 +87,17 @@ class Traffic:
             res = {"request_id": rid, "status": "rejected", "summary": f"No live version for product {product!r}."}
             self._log(args, res, t0, None, "no live version")
             return res  # not stored: a retry after go-live should be served
-        budget = float(args.get("_deadline_s") or self.default_deadline) - 12
-        body = {**args, "_deadline_s": max(budget - 3, 10)}
+        if args.get("_answer_within_s"):
+            budget = float(args["_answer_within_s"])  # already includes the relay's own margin
+        else:
+            budget = float(args.get("_deadline_s") or self.default_deadline) - 12
+        # the app works to the real deadline in the background; we answer at `budget`
+        body = {k: v for k, v in args.items() if k != "_answer_within_s"}
+        body["_deadline_s"] = 100
         v.inflight += 1
         task = asyncio.create_task(self._post(v, body))
         try:
-            done, _ = await asyncio.wait({task}, timeout=max(budget, 10))
+            done, _ = await asyncio.wait({task}, timeout=max(budget, 4))
             if task in done:
                 res = task.result()
             else:

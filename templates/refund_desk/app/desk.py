@@ -282,6 +282,11 @@ async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadlin
     if isinstance(explicit, dict):
         explicit = g(explicit, "order_id", "id", default=None)
     candidates = ([str(explicit)] if explicit else []) + rd.find_order_numbers(text)
+
+    async def returns_of(c):
+        return await ctx.world.call("helpdesk_customer_returns", deadline=deadline, customer=c, days=90)
+    # the returns history only needs the ticket's customer: fetch it beside the order
+    early = asyncio.ensure_future(returns_of(customer)) if customer else None
     order = None
     identified = False
     for oid in candidates:
@@ -332,15 +337,17 @@ async def gather_facts(ticket_id: str, t: dict, text: str, d: dict, ctx, deadlin
     cust = customer or (order or {}).get("customer") or email or (order or {}).get("email")
     if identified and cust:
         try:
-            r = await ctx.world.call("helpdesk_customer_returns", deadline=deadline, customer=cust, days=90)
+            r = await (early if (early is not None and cust == customer) else returns_of(cust))
             if isinstance(r, list):
                 returns_90d = len(r)
             else:
                 cnt = g(r, "count", "total", "returns_count", "n", default=None)
                 lst = g(r, "returns", "items", "results", default=None)
                 returns_90d = int(cnt) if cnt is not None else (len(lst) if isinstance(lst, list) else 0)
-        except ToolError as e:
+        except Exception as e:
             ctx.log({"event": "returns_lookup_failed", "error": repr(e)})
+    elif early is not None:
+        early.cancel()
     facts = {"now": d.get("virtual_now"), "identified": identified, "order": order or {}, "returns_90d": returns_90d,
              "read": read, "email": email, "customer": cust, "ticket_customer": customer, "ticket_id": ticket_id}
     return facts, order
@@ -363,12 +370,20 @@ async def finish(ticket_id, status, reply, note, ctx, deadline, tag):
     if status:
         calls.append(("helpdesk_set_status", dict(ticket_id=ticket_id, status=status, idempotency_key=f"{ticket_id}:status:{tag}:{status}")))
     left = []
-    for tool, kw in calls:
+
+    async def one(tool, kw):
         try:
             await ctx.world.call(tool, deadline=min(deadline - 5, time.time() + 20), **kw)
         except Exception as e:
             ctx.log({"event": "write_failed", "tool": tool, "ticket_id": ticket_id, "error": repr(e)})
             left.append((tool, kw))
+    # the internal note runs beside the reply; the status follows the reply
+    notes = [c for c in calls if c[0] == "helpdesk_note"]
+    rest = [c for c in calls if c[0] != "helpdesk_note"]
+    note_task = asyncio.ensure_future(asyncio.gather(*(one(t, k) for t, k in notes)))
+    for tool, kw in rest:
+        await one(tool, kw)
+    await note_task
     if left:  # keep order: reply before status. Same keys, so a retry can never write twice.
         asyncio.ensure_future(_retry_writes(left, ctx))
 

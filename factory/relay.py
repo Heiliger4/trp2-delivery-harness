@@ -35,7 +35,7 @@ def _first(d: dict, *keys, default=None):
 
 
 class Relay:
-    def __init__(self, fd: FrontDoor, url: str = RELAY_URL, key: str = RELAY_KEY, workers: int = int(__import__("os").environ.get("RELAY_POLLERS", "1"))):
+    def __init__(self, fd: FrontDoor, url: str = RELAY_URL, key: str = RELAY_KEY, workers: int = int(__import__("os").environ.get("RELAY_POLLERS", "3"))):
         self.fd = fd
         self.client = MCPClient(url, key, timeout=60, name="delivery-harness-relay")
         self.workers = workers
@@ -106,13 +106,15 @@ class Relay:
             return
         self.handling.add(mid)
         try:
+            # Claim and work at the same time: on a slow relay, ack then work then reply misses short deadlines.
+            ack = asyncio.create_task(asyncio.wait_for(self.client.call("endpoint_inbox_ack", {"message_id": mid}, timeout=15), timeout=20))
+            out = await self.handle(kind, item)
             try:
-                await asyncio.wait_for(self.client.call("endpoint_inbox_ack", {"message_id": mid}, timeout=15), timeout=20)
+                await ack
             except Exception as e:
                 _log({"event": "ack_error", "message_id": mid, "error": repr(e)})
                 if "claimed" in str(e).lower() or "not found" in str(e).lower():
                     return
-            out = await self.handle(kind, item)
             self.answered[mid] = out
             while len(self.answered) > 5000:
                 self.answered.popitem(last=False)
@@ -150,10 +152,19 @@ class Relay:
             args = _first(call, "arguments", "input", "args", "params", default={}) or {}
             if isinstance(args, str):
                 args = json.loads(args)
-            if name == "deliver" and item.get("deadline_ms"):
-                # the item's own deadline, so the traffic channel answers in time even if the scenario's differs from 120 s
-                left = item["deadline_ms"] / 1000 - time.time()
-                args = {**args, "_deadline_s": max(10.0, min(left, 300.0))}
+            if name == "deliver":
+                # Sim Hours counts an answer later than about 60 s after it was sent as late, whatever the item deadline.
+                # Answer within ANSWER_WITHIN_S of sent_at (deferred if the work is not done; it finishes in the background).
+                import datetime as _dt
+                target = float(__import__("os").environ.get("ANSWER_WITHIN_S", "40"))
+                try:
+                    sent = _dt.datetime.fromisoformat(str(item.get("sent_at")).replace("Z", "+00:00")).timestamp()
+                except Exception:
+                    sent = time.time()
+                left = target - (time.time() - sent)
+                if item.get("deadline_ms"):
+                    left = min(left, item["deadline_ms"] / 1000 - time.time() - 10)
+                args = {**args, "_answer_within_s": max(5.0, left)}
             if not name:
                 return {"output": self.fd.describe()}
             return {"output": await self.fd.call_tool(name, args)}
