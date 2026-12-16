@@ -68,6 +68,13 @@ async def autoconfigure() -> dict:
     return ROUTES
 
 
+# Models to try, in order, when the routed one is rate-limited (free tiers limit each model separately).
+_fb = [m.strip() for m in __import__("os").environ.get("HARNESS_MODEL_FALLBACKS", "").split(",") if m.strip()]
+# Further keys (each a separate free quota), tried after the first key's models are all busy.
+EXTRA_KEYS = [__import__("os").environ.get(f"HARNESS_MODEL_API_KEY_{i}", "") for i in range(2, 6)]
+FALLBACKS = {k: _fb for k in ("discovery", "analyse", "change", "implement", "examine")}
+
+
 def available(stage: str = "analyse") -> bool:
     return bool(MODEL_API_KEY and ROUTES.get(stage) and (MODEL_OPENAI_BASE_URL or MODEL_ANTHROPIC_BASE_URL))
 
@@ -106,20 +113,41 @@ async def chat(stage: str, system: str, user: str, usage: Usage | None = None, m
             text = "".join(b.get("text", "") for b in j.get("content", []))
             ti, to = j.get("usage", {}).get("input_tokens", 0), j.get("usage", {}).get("output_tokens", 0)
         else:
-            body = {"model": model, "temperature": 0, "max_tokens": max_tokens,
-                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-            if "gemini" in model:
-                body["reasoning_effort"] = __import__("os").environ.get("HARNESS_REASONING", "low")
-            for attempt in range(6):  # free tiers answer 429/503 under load
-                r = await c.post(MODEL_OPENAI_BASE_URL.rstrip("/") + "/chat/completions",
-                                 headers={"Authorization": f"Bearer {MODEL_API_KEY}"}, json=body)
-                if r.status_code not in (429, 500, 502, 503) or attempt == 5:
+            # Free tiers limit each model separately: on 429/503 move to the next model of the chain, and when every
+            # model is busy wait and go round again (the build phase allows hours; a minute's wait costs nothing).
+            models = [model] + [m for m in FALLBACKS.get(stage, []) if m != model]
+            keys = [MODEL_API_KEY] + [k for k in EXTRA_KEYS if k and k != MODEL_API_KEY]
+            chain = [(m, k) for k in keys for m in models]
+            deadline = time.time() + float(__import__("os").environ.get("HARNESS_MODEL_PATIENCE_S", "900"))
+            r = None
+            rnd = 0
+            while True:
+                for m, key in chain:
+                    body = {"model": m, "temperature": 0, "max_tokens": max_tokens,
+                            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+                    if "gemini" in m:
+                        body["reasoning_effort"] = __import__("os").environ.get("HARNESS_REASONING", "low")
+                    try:
+                        r = await c.post(MODEL_OPENAI_BASE_URL.rstrip("/") + "/chat/completions",
+                                         headers={"Authorization": f"Bearer {key}"}, json=body)
+                    except httpx.HTTPError:
+                        continue
+                    if r.status_code == 200:
+                        model = m
+                        break
+                    if r.status_code not in (429, 500, 502, 503, 504):
+                        r.raise_for_status()
+                if r is not None and r.status_code == 200:
                     break
-                await __import__("asyncio").sleep(3 * (attempt + 1))
-            r.raise_for_status()
+                rnd += 1
+                if time.time() > deadline:
+                    raise RuntimeError(f"every model busy for {rnd} rounds (last HTTP {getattr(r, 'status_code', None)})")
+                await __import__("asyncio").sleep(min(15 * rnd, 60))
             j = r.json()
             text = j["choices"][0]["message"]["content"] or ""
             ti, to = j.get("usage", {}).get("prompt_tokens", 0), j.get("usage", {}).get("completion_tokens", 0)
+            if usage is not None:
+                usage.models = sorted(set(getattr(usage, "models", [])) | {model})
     pi, po = price(model)
     cost = ti / 1e6 * pi + to / 1e6 * po
     SPENT["usd"] += cost
