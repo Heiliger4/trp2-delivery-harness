@@ -7,9 +7,14 @@ import re
 
 INJURY = r"\b(burn(ed|t|s)?|injur\w*|hurt|bleed\w*|cut (my|his|her)\w*|hospital\w*|emergency room|\ber\b visit|fire|flame\w*|flared|caught fire|smok(e|ing)|explod\w*|shock(ed)?|unsafe|danger\w*|safety|poison\w*|allergic reaction|scald\w*)\b"
 LEGAL = r"\b(lawyer|attorney|sue|suing|lawsuit|legal action|court|small claims|solicitor|litigat\w*|consumer protection|better business bureau|bbb)\b"
-DAMAGED = r"\b(arrived|came|showed up|delivered|received it|out of the box|opened the box)\b[^.!?]{0,60}\b(damaged|cracked|broken|smashed|dented|torn|shattered|crushed)\b|\b(damaged|cracked|broken|smashed|dented|torn|shattered|crushed)\b[^.!?]{0,40}\b(on arrival|in (the )?(box|shipping|transit)|when it arrived)\b"
+DMG = r"(damaged|cracked|broken|smashed|dented|torn|ripped|shattered|crushed|bent|warped|scratched|scuffed|chipped|punctured|leaking|leaked|soaked|wet|stained|unusable|defective|faulty|in pieces|missing pieces)"
+DAMAGED = (r"\b(arrived|came|showed up|delivered|received( it)?|out of the box|opened the (box|package)|unboxed|in the (box|package)|when it (came|arrived)|on arrival)\b[^.!?]{0,60}\b" + DMG + r"\b"
+           r"|\b" + DMG + r"\b[^.!?]{0,40}\b(on arrival|in (the )?(box|shipping|transit|the mail|delivery)|when (it|they) arrived|out of the box|from the start)\b")
+DEFECT = (r"\b(defect\w*|faulty|stopped working|stops working|doesn'?t work|does not work|won'?t (turn on|work|zip|inflate|light|charge|stay|hold|close|seal|lock)|"
+          r"doesn'?t (hold|stay|close|seal|zip|lock|charge|light)|broke|broken|snapped|malfunction\w*|leak\w*|fell apart|came apart|falling apart|came (off|loose|undone|unstitched)|fell off|"
+          r"seams? (split|ripped|tore|came)|zipper (broke|failed|split|stuck)|cracked|split|delaminat\w*|crack(ed)?|holes?|tore|tear(s|ing)?|ripped|frayed|frays|unravel\w*|peel\w*|"
+          r"worn through|wore through|wore out|worn out after|failed|fails|bent|warped|unusable|flimsy|poor quality|shoddy|rusted|rusting|melted|deflat\w*|lost (its )?(air|pressure))\b")
 WRONG = r"\b(you sent (me )?(the |a )?wrong|sent me (the |a )?wrong|wrong (item|product|model) (was )?(sent|shipped|arrived|delivered)|(received|got) (the |a )?(different|wrong) (item|product|one|model|colou?r|size)|not what i ordered|that'?s not what i ordered)\b"
-DEFECT = r"\b(defect\w*|faulty|stopped working|doesn'?t work|does not work|won'?t (turn on|work|zip|inflate|light)|broke|broken|malfunction\w*|leak\w*|fell apart|came apart|seam (split|ripped|tore)|zipper (broke|failed)|cracked|split|delaminat\w*|crack(ed)?)\b"
 UNUSED = r"\b(unused|never used|not used|unworn|never worn|tags (still )?(on|attached)|with (the )?tags|original (packaging|condition|box)|unopened|still in (the )?(box|packaging)|brand new|new condition|haven'?t used|didn'?t use)\b"
 USED = r"\b(used it|wore it|worn it|worn (a few|several|once|twice)|took it (camping|hiking|out)|after (a|my|our) (trip|hike)|been using|used (a few|several|once|twice)|washed it)\b"
 MISSING = r"\b(missing|without the|lost the|don'?t have the|no longer have the|minus the|except the|not including the)\b"
