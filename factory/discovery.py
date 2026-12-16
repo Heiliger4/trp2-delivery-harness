@@ -41,7 +41,9 @@ BANK = [
 TOPICAL = [
     ("lead", "Which tickets should come to your team?"), ("lead", "How do you measure success?"),
     ("lead", "What counts as a safety incident or a legal threat?"), ("lead", "What about customers with many returns?"),
-    ("finance", "Which refunds need your approval?"), ("finance", "What is the approval limit exactly?"),
+    ("finance", "Which refunds need your approval?"), ("finance", "What about repeat refunds?"),
+    ("finance", "What are the limits on a refund?"), ("finance", "What fees apply to a return?"),
+    ("finance", "What is the approval limit exactly?"),
     ("finance", "How are shipping fees and label fees handled?"), ("finance", "Can a refund exceed what was paid?"),
     ("finance", "Where do refunds go?"), ("finance", "What about store credit?"),
     ("support", "How do we handle late returns?"), ("support", "How should replies read?"), ("support", "What is the return window?"),
