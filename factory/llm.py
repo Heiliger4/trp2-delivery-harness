@@ -13,7 +13,7 @@ from .config import (BUDGET_USD, BUILDER_MODEL, EXAMINER_MODEL, MODEL_ANTHROPIC_
                      MODEL_OPENAI_BASE_URL, READER_MODEL)
 
 # USD per million tokens (in, out). Unknown models are priced at the first entry's rate to stay conservative.
-PRICES = {"default": (3.0, 15.0), "claude-haiku": (1.0, 5.0), "claude-sonnet": (3.0, 15.0), "claude-opus": (5.0, 25.0),
+PRICES = {"default": (3.0, 15.0), "claude-sonnet-5.5": (2.0, 10.0), "gpt-5.6-terra": (2.0, 12.0), "claude-haiku": (1.0, 5.0), "claude-sonnet": (3.0, 15.0), "claude-opus": (5.0, 25.0),
           "gpt-4o-mini": (0.15, 0.6), "gpt-4.1-mini": (0.4, 1.6), "gemini": (0.3, 2.5), "llama": (0.1, 0.3)}
 
 SPENT = {"usd": 0.0}
@@ -127,6 +127,8 @@ async def chat(stage: str, system: str, user: str, usage: Usage | None = None, m
                             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
                     if "gemini" in m:
                         body["reasoning_effort"] = __import__("os").environ.get("HARNESS_REASONING", "low")
+                    if "openrouter" in MODEL_OPENAI_BASE_URL:  # hidden reasoning can eat the whole reply budget
+                        body["reasoning"] = {"effort": "medium" if stage == "implement" else __import__("os").environ.get("HARNESS_REASONING", "low")}
                     try:
                         r = await c.post(MODEL_OPENAI_BASE_URL.rstrip("/") + "/chat/completions",
                                          headers={"Authorization": f"Bearer {key}"}, json=body)

@@ -33,7 +33,7 @@ async def handle(d: dict, ctx, deadline: float) -> dict:
         return {"status": "handled", "summary": f"Case {case} was already passed to a person; nothing changed."}
     await _first(ctx, NOTE_TOOLS, deadline, ticket_id=case, text="Passed to a person by the delivery harness (safe triage).",
                  idempotency_key=f"{case}:triage:note")
-    await _first(ctx, STATUS_TOOLS, deadline, ticket_id=case, status="with_person", idempotency_key=f"{case}:triage:status")
+    await _first(ctx, STATUS_TOOLS, deadline, ticket_id=case, status="pending", idempotency_key=f"{case}:triage:status")
     return {"status": "handled", "summary": f"Case {case} passed to a person; no money moved."}
 
 

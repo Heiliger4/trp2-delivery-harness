@@ -69,7 +69,7 @@ def build_app(module_name: str = "app.desk") -> Starlette:
         except Exception as e:
             ctx.log({"event": "deliver_error", "request_id": body.get("request_id"), "error": repr(e),
                      "tb": traceback.format_exc()[-2000:]})
-            out = {"status": "deferred", "summary": f"Accepted; an error occurred and the ticket was kept for a person: {e!r}"[:2000]}
+            out = {"status": "deferred", "retry": True, "summary": f"Accepted; an error occurred and the ticket was kept for a person: {e!r}"[:2000]}
         out.setdefault("request_id", body.get("request_id"))
         out["served_by_version"] = ctx.version
         ctx.log({"event": "deliver", "request_id": body.get("request_id"), "kind": body.get("kind"),

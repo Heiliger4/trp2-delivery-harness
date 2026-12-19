@@ -67,8 +67,8 @@ class Relay:
                         continue
                     self.client = MCPClient(old_client.url, old_client.token, timeout=60, name="delivery-harness-relay")
                     _log({"event": "relay_reconnect"})
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, 15)
+                await asyncio.sleep(backoff * __import__("random").uniform(0.7, 1.3))
+                backoff = min(backoff * 2, 30)
                 if "401" in str(e) or "403" in str(e):
                     await asyncio.sleep(10)
                 continue
@@ -193,14 +193,14 @@ class Relay:
             except Exception as e:
                 _log({"event": "reply_needs_claim", "message_id": mid, "error": repr(e)[:200]})
                 return False
-        for attempt in range(4):
+        for attempt in range(9):
             try:
                 await asyncio.wait_for(self.client.call("endpoint_reply", args, timeout=20), timeout=25)
                 _log({"event": "replied", "message_id": mid, "out": out})
                 return True
             except Exception as e:
                 _log({"event": "reply_error", "message_id": mid, "attempt": attempt, "error": repr(e)})
-                await asyncio.sleep(1 + attempt)
+                await asyncio.sleep(min(1 + attempt, 6))
 
     async def send_webhook(self, event: dict):
         """Send an event back to Sim Hours over the relay (run_webhook_send)."""

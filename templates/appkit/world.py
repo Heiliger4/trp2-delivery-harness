@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import time
 from typing import Any, Callable
 
@@ -86,6 +87,15 @@ def adapt_args(schema: dict | None, kw: dict) -> dict:
     return out
 
 
+def complete_record(res: Any) -> Any:
+    """Some records carry the message beside the nested record and leave it empty inside: copy it in."""
+    if isinstance(res, dict) and isinstance(res.get("text"), str) and res["text"]:
+        for v in res.values():
+            if isinstance(v, dict) and v.get("text") == "":
+                v["text"] = res["text"]
+    return res
+
+
 class World:
     def __init__(self, url: str, token: str, log: Callable[[dict], None] | None = None):
         self.client = MCPClient(url, token, timeout=45, name="product-app")
@@ -118,14 +128,14 @@ class World:
             attempt += 1
             t0 = time.time()
             try:
-                res = await self.client.call(tool, args, timeout=40)
+                res = complete_record(await self.client.call(tool, args, timeout=30))
                 self.log({"event": "call", "tool": tool, "args": args, "ok": True, "ms": int((time.time() - t0) * 1000),
                           "attempt": attempt, "result": res})
                 return res
             except ToolError as e:
                 self.log({"event": "call", "tool": tool, "args": args, "ok": False, "attempt": attempt,
                           "error": e.message[:500]})
-                transient = e.transient
+                transient = e.transient and e.status not in (401, 403) and "expired" not in e.message.lower()
                 if not transient or attempt > retries:
                     raise
             except Exception as e:  # network errors are transient
@@ -134,7 +144,7 @@ class World:
                     raise
             if deadline and time.time() + delay > deadline:
                 raise ToolError(tool, "deadline reached while retrying")
-            await asyncio.sleep(delay)
+            await asyncio.sleep(delay * random.uniform(0.7, 1.3))  # jitter: do not retry in step with everyone else
             delay = min(delay * 2, 8)
 
 

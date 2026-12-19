@@ -85,6 +85,8 @@ class Discovery:
         d.mkdir(parents=True, exist_ok=True)
         self.log_path = d / f"{order_id}.jsonl"
         self.asked = 0
+        self.tools: dict = {}
+        self.targeted = False  # a new kind of client: model-written specific questions instead of the refund-desk bank
         self._lock = asyncio.Lock()
 
     async def ask(self, persona: dict, question: str) -> str:
@@ -106,7 +108,7 @@ class Discovery:
             f.write(json.dumps(rec) + "\n")
         return answer
 
-    async def run(self, view: dict, budget: int = 54, extra_questions: list[tuple[str, str]] | None = None) -> list[dict]:
+    async def run(self, view: dict, budget: int = 30, extra_questions: list[tuple[str, str]] | None = None) -> list[dict]:
         people = view_people(view)
         plans: dict[str, list[str]] = {}
         for p in people:
@@ -114,27 +116,61 @@ class Discovery:
             # the questions the scenario itself suggests for this person come first
             seq = list(p.get("suggested") or []) + [q for tag, q in TOPICAL if tag in tags] + [q for tag, q in GENERIC if tag in tags]
             plans[p["id"]] = list(dict.fromkeys(seq))
+        if self.targeted and llm.available("discovery"):
+            specific = await self.specific_questions(view, people)
+            if specific:  # stock questions get stock replies; keep only what the scenario suggests, then the specific ones
+                plans = {p["id"]: list(p.get("suggested") or []) + specific.get(p["id"], []) for p in people}
+                budget = 44
         for pid, q in extra_questions or []:
             plans.setdefault(pid, []).append(q)
         # Round-robin so every person is asked something even if the budget runs out.
         per_person = {p["id"]: p for p in people}
 
         async def ask_all(pid):
-            for q in plans[pid][: max(3, budget // max(1, len(people)) + 4)]:
+            for q in plans[pid][: max(3, budget // max(1, len(people)) + (8 if self.targeted else 4))]:
                 if self.asked >= budget:
                     break
                 await self.ask(per_person[pid], q)
 
         await asyncio.gather(*(ask_all(pid) for pid in plans))
-        if llm.available("discovery") and self.asked < MAX_QUESTIONS - 4:
+        for _ in range(3):  # later rounds ask what the answers so far leave open
+            if not (llm.available("discovery") and self.asked < MAX_QUESTIONS - 4):
+                break
             await self.follow_ups(view, people)
         self.write_markdown()
         return self.qa
 
+    async def specific_questions(self, view, people) -> dict:
+        brief = (view.get("scenario") or {}).get("instruction_md") or json.dumps(view)[:5000]
+        services = "\n".join(f"- {n}: {(t.get('description') or '')[:160]}" for n, t in sorted(self.tools.items())
+                             if n not in ("view", "ask_person", "mark_build_complete", "report_change_live", "practice_reset"))
+        sys = ("You run requirements discovery for software a client ordered. The client's people answer only short, specific "
+               "questions about their own area; a general question gets no information. Write about 45 questions, one topic "
+               "each, in plain business words, shared out by each person's responsibility. Cover: every kind of request in the "
+               "brief (when is it allowed, what exactly happens in the systems, what the customer is told); every service action "
+               "(when to use it and when never); limits, amounts and who approves; cutoffs and dates; what needs a photo or "
+               "other proof; repeat claims; duplicate or repeated tickets; safety, allergy, illness or legal messages and who "
+               "takes them; special customer groups and their invoices; which team chat channel is used for what and what to "
+               "post there; scheduled reports and exactly what they contain; ticket status to set in each case. "
+               "Return JSON only: [{\"persona_id\": ..., \"question\": ...}].")
+        user = f"Brief:\n{brief[:4000]}\n\nPeople:\n{json.dumps(people, ensure_ascii=False)}\n\nServices:\n{services}"
+        try:
+            qs = llm.extract_json(await llm.chat("discovery", sys, user, self.usage, max_tokens=12000, timeout=240)) or []
+        except Exception:
+            return {}
+        out: dict = {}
+        for q in qs:
+            if isinstance(q, dict) and q.get("persona_id") and q.get("question"):
+                out.setdefault(q["persona_id"], []).append(str(q["question"]))
+        return out
+
     async def follow_ups(self, view, people):
         transcript = "\n".join(f"[{x['persona_id']}] Q: {x['question']}\nA: {x['answer']}" for x in self.qa)[-12000:]
         sys = ("You run requirements discovery for software a client ordered. Given the brief, the people and the transcript, "
-               "list up to 10 follow-up questions that would uncover rules, numbers, exceptions or edge cases still unclear. "
+               "list up to 10 follow-up questions that would uncover rules, numbers, exceptions or edge cases still unclear. Cover every "
+               "kind of request named in the brief, one topic per question, concrete (amounts, deadlines, who approves, what to "
+               "do in the other systems). Never repeat or rephrase a question already in the transcript. Where a reply only says what "
+               "the person handles, or points to a topic, ask that person specifically about each such topic. "
                "Return JSON: [{\"persona_id\": ..., \"question\": ...}]. Each question under 400 characters.")
         try:
             text = await llm.chat("discovery", sys, f"Brief:\n{json.dumps(view)[:4000]}\n\nTranscript:\n{transcript}", self.usage)

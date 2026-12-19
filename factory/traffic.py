@@ -12,6 +12,7 @@ import asyncio
 import json
 import sqlite3
 import threading
+import random
 import time
 
 import httpx
@@ -117,6 +118,8 @@ class Traffic:
                 v.inflight -= 1
         res["request_id"] = rid
         res.setdefault("served_by_version", v.version)
+        if self._unfinished(res):
+            asyncio.create_task(self._finish(body))
         res["summary"] = (res.get("summary") or "")[:2000]
         res = {k: res[k] for k in ("request_id", "status", "served_by_version", "summary") if k in res}
         self._put(rid, res)
@@ -127,10 +130,34 @@ class Traffic:
         try:
             res = await task
             self._log(args, res, t0, v.version, "late result after deferred answer")
+            if self._unfinished(res):
+                asyncio.create_task(self._finish({**args, "_deadline_s": 100}))
         except Exception as e:
             self._log(args, {"status": "error", "summary": repr(e)}, t0, v.version, "late error")
         finally:
             v.inflight -= 1
+
+    @staticmethod
+    def _unfinished(res: dict) -> bool:
+        s = str(res.get("summary", "")).lower()
+        return res.get("status") == "deferred" and (bool(res.get("retry")) or "unavailable" in s or "error occurred" in s)
+
+    async def _finish(self, body: dict):
+        """A ticket deferred only because a service failed is not done: hand it to the live app again, with growing waits.
+        The app keys every side effect on the ticket, so this cannot repeat one."""
+        for wait in (20, 45, 90, 180, 300):
+            await asyncio.sleep(wait * random.uniform(0.8, 1.2))
+            v = self.deployer.live_version(str(body.get("product_id") or ""))
+            if v is None:
+                return
+            t0 = time.time()
+            try:
+                res = await self._post(v, {**body, "_deadline_s": 100})
+            except Exception:
+                continue
+            self._log(body, res, t0, v.version, "finished in the background after a deferral")
+            if not self._unfinished(res):
+                return
 
     async def _post(self, v, body) -> dict:
         r = await self.deployer.http.post(v.url + "/deliver", json=body, timeout=300)

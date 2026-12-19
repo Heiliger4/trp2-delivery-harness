@@ -16,7 +16,7 @@ import traceback
 
 from appkit.mcp_client import MCPClient
 
-from . import discovery, examiner, llm, mold as moldlib
+from . import discovery, examiner, llm, mold as moldlib, smoke
 from .config import (GITHUB_TOKEN, KILL_SWITCH, PUBLIC_URL, RECORDS, TEMPLATES, VAR)
 from .deploy import Deployer
 from .ledger import Stage
@@ -199,6 +199,7 @@ class Orders:
                 services = []
             d = discovery.Discovery(world, product_id, order_id, run_id)
             pages: list = []
+            d.tools, d.targeted = tools, template == "generic_desk"
             try:
                 pages = await discovery.read_policy_pages(world, tools, d.log_path)
                 await discovery.probe_practice(world, tools, RECORDS / "runs" / f"{run_id}-practice-probe.json")
@@ -359,59 +360,16 @@ class Orders:
         (repo.path / "MOLD.md").write_text(moldlib.render_md(m))
         repo.commit(f"Mold v1 from discovery ({len(d.qa)} questions)", issue, run_id, "")
         version = self.next_version(repo)
-        if llm.available("implement") and llm.available("examine"):
-            with Stage(product_id, "examine", "examiner", llm.ROUTES["examine"], run_id, order_id) as s:
-                u = llm.Usage()
-                try:
-                    await builder.examine(product_id, m, u)
-                    examined = True
-                except Exception as e:
-                    s.outcome = f"error: {e!r}"[:200]
-                    examined = False
-                s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
-            feedback = ""
-            best = None  # (passed share, files)
-            for attempt in range(3 if examined else 0):
-                self.check_kill()
-                u = llm.Usage()
-                try:
-                    files = await builder.implement(m, tools, u, feedback)
-                except Exception as e:
-                    feedback = f"- the code did not load: {e!r}"[:300]
-                    continue
-                sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, app_files=files,
-                                                   harness="model-builder", model=llm.ROUTES["implement"], usage=u, final=False)
-                if sha:
-                    return m, version, sha
-                res = getattr(self, "last_gate", {}) or {}
-                fails = [r for r in res.get("results", []) if not r["pass"]]
-                # A judge (not the builder's model) rules on each disagreement from the rules alone; wrong checks are corrected.
-                with Stage(product_id, "adjudicate", "judge", llm.ROUTES["examine"], run_id, order_id, version=version) as s:
-                    ju = llm.Usage()
-                    rulings = await builder.adjudicate(product_id, m, fails, {r["id"]: r.get("plan") for r in fails}, ju)
-                    s.tokens_in, s.tokens_out, s.cost = ju.tokens_in, ju.tokens_out, ju.cost
-                    s.notes = json.dumps(rulings)[:900]
-                    with (RECORDS / "gate" / "adjudications.jsonl").open("a") as f:
-                        f.write(json.dumps({"product_id": product_id, "version": version, "attempt": attempt, "rulings": rulings}) + "\n")
-                if any(r.get("correct") == "candidate" for r in rulings):
-                    sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, app_files=files,
-                                                       harness="model-builder", model=llm.ROUTES["implement"], usage=llm.Usage(), final=False)
-                    if sha:
-                        return m, version, sha
-                res = getattr(self, "last_gate", {}) or {}
-                share = (res.get("passed") or 0) / max(1, res.get("total") or 1)
-                unsafe = any(any(f.startswith("unsafe") for f in r["fails"]) for r in res.get("results", []) if not r["pass"])
-                if not unsafe and (best is None or share > best[0]):  # never keep a version that overpays
-                    best = (share, files)
-                # feedback only on what the judge upheld
-                upheld = {r["case"] for r in rulings if r.get("correct") == "expected"}
-                feedback = builder.feedback_from([r for r in res.get("results", []) if not r["pass"] and (r["id"] in upheld or not rulings)])
-            if best and best[0] >= 0.75:
-                m["decisions"].append({"decision": f"Released the best model-built version, which passed {best[0]:.0%} of the holdout checks.",
-                                       "reason": "No version passed every check after three tries and adjudication; the model-built app beats the agent fallback."})
-                sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, app_files=best[1],
-                                                   harness="model-builder", model=llm.ROUTES["implement"], ungated=True)
-                return m, version, sha
+        samples, tickets = {}, []
+        try:
+            world = self.factory_client(o)
+            samples, tickets = await smoke.collect_samples(world, await world.list_tools(), product_id)
+            (RECORDS / "runs" / f"{run_id}-samples.json").write_text(json.dumps({"tickets": tickets, "records": samples}, indent=1, default=str))
+        except Exception as e:
+            (RECORDS / "runs" / f"{run_id}-samples-error.txt").write_text(repr(e))
+        sha = await self.model_build(o, product_id, repo, m, version, issue, tools, samples, tickets, initial=True)
+        if sha:
+            return m, version, sha
         # Last resort: safe triage. It moves no money and hands every case to a person. Disclosed as ungated.
         m["template"] = "safe_triage"
         m["decisions"].append({"decision": "Released safe triage (no money moves; every case to a person) without holdout checks.",
@@ -419,6 +377,141 @@ class Orders:
         sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, harness="template-instantiate",
                                            ungated=True)
         return m, version, sha
+
+    async def try_on_practice(self, o, product_id, m: dict, files: dict, tools: dict, tickets: list) -> list[str]:
+        rel = VAR / "smoke" / product_id
+        shutil.rmtree(rel, ignore_errors=True)
+        (rel / "app").mkdir(parents=True)
+        (rel / "app" / "__init__.py").write_text("")
+        for path, body in files.items():
+            (rel / path).write_text(body)
+        shutil.copytree(TEMPLATES / "appkit", rel / "appkit", ignore=shutil.ignore_patterns("__pycache__"))
+        (rel / "mold.json").write_text(json.dumps(m))
+        env = {**self.app_env(o, product_id, rel), "APP_TOKEN": o["world"].get("factory_token", "")}  # practice copy
+        now = o.get("virtual_now") or "2026-01-05T09:00:00Z"
+        try:
+            return await asyncio.to_thread(smoke.run, rel, env, tickets, now, smoke.recorded(product_id))
+        finally:
+            try:
+                await self.factory_client(o).call("practice_reset", {"instance": "practice"})
+            except Exception:
+                pass
+
+    async def model_build(self, o, product_id, repo: ProductRepo, m: dict, version: str, issue: int, tools: dict,
+                          samples: dict, tickets: list, initial: bool, previous: dict | None = None) -> str | None:
+        """Builder writes, practice smoke test, examiner's checks, judge; release the first that passes, else the best safe one."""
+        from . import builder
+        if not (llm.available("implement") and llm.available("examine")):
+            return None
+        order_id, run_id = o["order_id"], o.get("run_id") or "local"
+        text = smoke.samples_text(samples)
+
+        async def checks():
+            with Stage(product_id, "examine", "examiner", llm.ROUTES["examine"], run_id, order_id) as s:
+                u = llm.Usage()
+                try:
+                    for n in range(2):
+                        try:
+                            await builder.examine(product_id, m, u)
+                            return True
+                        except Exception as e:
+                            s.outcome = f"error: {e!r}"[:200]
+                    return False
+                finally:
+                    s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
+
+        async def write(feedback):
+            u = llm.Usage()
+            try:
+                return await builder.implement(m, tools, u, feedback, text, previous), u, ""
+            except Exception as e:
+                return None, u, f"- the code did not load: {e!r}"[:300]
+
+        examined, first = await asyncio.gather(checks(), write(""))
+        feedback, best = "", None  # best = (score, files)
+        for attempt in range(4):
+            self.check_kill()
+            files, u, err = first if attempt == 0 else await write(feedback)
+            if not files:
+                feedback = err
+                continue
+            problems = await self.try_on_practice(o, product_id, m, files, tools, tickets)
+            (RECORDS / "gate").mkdir(exist_ok=True)
+            with (RECORDS / "gate" / "practice.jsonl").open("a") as f:
+                f.write(json.dumps({"product_id": product_id, "version": version, "run_id": run_id, "attempt": attempt,
+                                    "tickets": len(tickets), "problems": problems}) + "\n")
+            if problems and attempt < 3:
+                feedback = "On the practice copy:\n" + "\n".join(f"- {p}" for p in problems)
+                if best is None:
+                    best = (0.0, files)
+                continue
+            if not examined:
+                best = (1.0, files)
+                break
+            sha = await self.build_and_release(o, product_id, repo, m, version, issue, initial, app_files=files,
+                                               harness="model-builder", model=llm.ROUTES["implement"], usage=u, final=False)
+            if sha:
+                return sha
+            res = getattr(self, "last_gate", {}) or {}
+            fails = [r for r in res.get("results", []) if not r["pass"]]
+            share = (res.get("passed") or 0) / max(1, res.get("total") or 1)
+            unsafe = any(any(f.startswith("unsafe") for f in r["fails"]) for r in fails)
+            if not unsafe and (best is None or share > best[0]):  # never keep a version that overpays
+                best = (share, files)
+            with Stage(product_id, "adjudicate", "judge", llm.ROUTES["examine"], run_id, order_id, version=version) as s:
+                ju = llm.Usage()
+                try:
+                    rulings = await builder.adjudicate(product_id, m, fails, {r["id"]: r.get("plan") for r in fails}, ju)
+                except Exception as e:
+                    rulings, s.outcome = [], f"error: {e!r}"[:200]
+                s.tokens_in, s.tokens_out, s.cost = ju.tokens_in, ju.tokens_out, ju.cost
+                s.notes = json.dumps(rulings)[:900]
+            with (RECORDS / "gate" / "adjudications.jsonl").open("a") as f:
+                f.write(json.dumps({"product_id": product_id, "version": version, "attempt": attempt, "rulings": rulings}) + "\n")
+            if any(r.get("correct") == "candidate" for r in rulings):
+                sha = await self.build_and_release(o, product_id, repo, m, version, issue, initial, app_files=files,
+                                                   harness="model-builder", model=llm.ROUTES["implement"], usage=llm.Usage(), final=False)
+                if sha:
+                    return sha
+            upheld = {r["case"] for r in rulings if r.get("correct") == "expected"}
+            feedback = builder.feedback_from([r for r in fails if r["id"] in upheld or not rulings])
+        if best and best[0] >= 0.6:
+            m["decisions"].append({"decision": f"Released the best model-built version ({best[0]:.0%} of holdout checks).",
+                                   "reason": "No version passed every check; no unsafe money move; a model-built app beats safe triage."})
+            return await self.build_and_release(o, product_id, repo, m, version, issue, initial, app_files=best[1],
+                                                harness="model-builder", model=llm.ROUTES["implement"], ungated=True)
+        return None
+
+    async def change_generic(self, o, product_id, repo: ProductRepo, m: dict, issue: int, version: str) -> tuple[dict, str | None]:
+        from . import builder
+        run_id, order_id = o.get("run_id") or "local", o["order_id"]
+        previous = {f"app/{n}": (repo.path / "app" / n).read_text() for n in ("decide.py", "desk.py") if (repo.path / "app" / n).exists()}
+        if m.get("template") == "safe_triage":
+            previous = None
+        with Stage(product_id, "analyse-change", "mold-writer", llm.ROUTES["analyse"], run_id, order_id) as s:
+            u = llm.Usage()
+            new = await builder.change_mold(m, o.get("request_text", ""), o.get("virtual_now"), u)
+            s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
+            s.notes = str(new.get("summary"))[:500]
+        fixed = (m.get("interface") or {})
+        m2 = moldlib.apply_change(m, {}, version, o.get("virtual_now"), o, "model")
+        for k in ("rules", "delivery_kinds"):
+            if new.get(k):
+                m2[k] = new[k]
+        m2["policy"].update(new.get("policy") or {})
+        m2["policy"]["version"] = version
+        m2["param_sources"].update(new.get("param_sources") or {})
+        m2["interface"] = {**(new.get("interface") or fixed), **{k: fixed[k] for k in ("statuses", "action_types", "money_actions", "plan_shape") if k in fixed}}
+        m2["changes"][-1]["patch"] = {"summary": new.get("summary")}
+        m2["template"] = "generic_desk"
+        (repo.path / "mold.json").write_text(json.dumps(m2, indent=1))
+        (repo.path / "MOLD.md").write_text(moldlib.render_md(m2))
+        repo.commit(f"Mold {version}: change order {order_id}", issue, run_id, s.id)
+        world = self.factory_client(o)
+        tools = await world.list_tools()
+        samples, tickets = await smoke.collect_samples(world, tools, product_id)
+        sha = await self.model_build(o, product_id, repo, m2, version, issue, tools, samples, tickets, False, previous)
+        return m2, sha
 
     def record_release(self, product_id, version, sha, run_id, order_id, what):
         with (RECORDS / "releases.jsonl").open("a") as f:
@@ -452,22 +545,30 @@ class Orders:
         world = self.factory_client(o)
         self.set_state(order_id, "building", "analyse-change")
         issue = repo.open_issue(f"Change order {order_id}", f"> {o.get('request_text')}\n\nRun: {run_id}", ["change"])
-        with Stage(product_id, "analyse-change", "change-reader", "rules first, model if rules read nothing", run_id, order_id) as s:
-            u = llm.Usage()
-            patch, how = await moldlib.parse_change(o.get("request_text", ""), m["policy"], u)
-            s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
-            s.notes = f"read by {how}: {json.dumps(patch)}"
-            if not patch:
-                s.outcome = "nothing read"
-        version = self.next_version(repo)
-        effective = o.get("virtual_now")
-        m2 = moldlib.apply_change(m, patch, version, effective, o, how)
-        (repo.path / "mold.json").write_text(json.dumps(m2, indent=1))
-        (repo.path / "MOLD.md").write_text(moldlib.render_md(m2))
-        repo.commit(f"Mold {version}: change order {order_id}", issue, run_id, s.id)
-        sha = await self.build_and_release(o, product_id, repo, m2, version, issue, initial=False)
-        if not sha:
-            return
+        if m.get("template") in ("generic_desk", "safe_triage"):
+            version = self.next_version(repo)
+            m2, sha = await self.change_generic(o, product_id, repo, m, issue, version)
+            patch = m2["changes"][-1]["patch"]
+            if not sha:  # keep the live version: a failed rebuild must never replace it
+                self.set_state(order_id, "failed", "evaluate", "change could not be built safely; previous version stays live")
+                return
+        else:
+            with Stage(product_id, "analyse-change", "change-reader", "rules first, model if rules read nothing", run_id, order_id) as s:
+                u = llm.Usage()
+                patch, how = await moldlib.parse_change(o.get("request_text", ""), m["policy"], u)
+                s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
+                s.notes = f"read by {how}: {json.dumps(patch)}"
+                if not patch:
+                    s.outcome = "nothing read"
+            version = self.next_version(repo)
+            effective = o.get("virtual_now")
+            m2 = moldlib.apply_change(m, patch, version, effective, o, how)
+            (repo.path / "mold.json").write_text(json.dumps(m2, indent=1))
+            (repo.path / "MOLD.md").write_text(moldlib.render_md(m2))
+            repo.commit(f"Mold {version}: change order {order_id}", issue, run_id, s.id)
+            sha = await self.build_and_release(o, product_id, repo, m2, version, issue, initial=False)
+            if not sha:
+                return
         self.set_state(order_id, "deploying", "report_change_live", release=version)
         args = {"order_id": order_id, "version": version, "commit_sha": sha}
         if PUBLIC_URL:
