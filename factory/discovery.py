@@ -152,6 +152,8 @@ class Discovery:
                "other proof; repeat claims; duplicate or repeated tickets; safety, allergy, illness or legal messages and who "
                "takes them; special customer groups and their invoices; which team chat channel is used for what and what to "
                "post there; scheduled reports and exactly what they contain; ticket status to set in each case. "
+               "For every identifier a service needs (a subscription id, a meal id, a week) ask exactly how to get it from a ticket, "
+               "order or customer, with the format; and ask the exact name of each team chat channel. "
                "Return JSON only: [{\"persona_id\": ..., \"question\": ...}].")
         user = f"Brief:\n{brief[:4000]}\n\nPeople:\n{json.dumps(people, ensure_ascii=False)}\n\nServices:\n{services}"
         try:
