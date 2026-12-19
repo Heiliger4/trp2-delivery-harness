@@ -80,6 +80,8 @@ def available(stage: str = "analyse") -> bool:
 
 
 def price(model: str) -> tuple[float, float]:
+    if model.endswith(":free"):
+        return (0.0, 0.0)
     for k, v in PRICES.items():
         if k != "default" and k in model:
             return v

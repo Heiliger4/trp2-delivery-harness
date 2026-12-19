@@ -298,7 +298,7 @@ class Orders:
             if ungated:
                 res = {"ok": True, "passed": 0, "total": 0, "k": 0, "results": [], "ungated": True}
             else:
-                res = examiner.run_checks(rel, checks, k=3)
+                res = await asyncio.to_thread(examiner.run_checks, rel, checks, 3)  # never block: orders must be answered in 10 s
             gate = {"product_id": product_id, "version": version, "commit": sha, "run_id": run_id, "order_id": order_id, "checks": checks,
                     "passed": res.get("passed"), "total": res.get("total"), "k": res.get("k"), "ok": res["ok"],
                     "failures": [r for r in res.get("results", []) if not r["pass"]], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
@@ -420,10 +420,15 @@ class Orders:
                 finally:
                     s.tokens_in, s.tokens_out, s.cost = u.tokens_in, u.tokens_out, u.cost
 
+        last: dict = {}  # the latest code that loaded: a retry repairs it instead of starting again
+
         async def write(feedback):
             u = llm.Usage()
             try:
-                return await builder.implement(m, tools, u, feedback, text, previous), u, ""
+                files = await builder.implement(m, tools, u, feedback, text, (last or previous) if feedback else previous)
+                last.clear()
+                last.update(files)
+                return files, u, ""
             except Exception as e:
                 return None, u, f"- the code did not load: {e!r}"[:300]
 
