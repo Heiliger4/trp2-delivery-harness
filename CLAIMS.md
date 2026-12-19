@@ -79,6 +79,8 @@ world calls timing out (`runs/relay.jsonl`). In run `01a28d58`, 76 of 88 timed-o
 - No product code was edited by hand.
 
 **Harness**
+- **Rebuilding from the last released app** (`factory/orders.py: last_release`) was added after the last scored run.
+  It has not run in Sim Hours.
 - **The refund-desk code was written by a coding agent while the harness was built**, not by the harness during a run.
 - **The refund-desk holdout cases were written by the same coding agent that wrote the template.** That is not an
   independent examiner; for model-built products the examiner is a different model family.
