@@ -477,7 +477,12 @@ class Orders:
             except Exception as e:
                 return None, u, f"- the code did not load: {e!r}"[:300]
 
-        examined, first = await asyncio.gather(checks(), write(""))
+        known = ""
+        if previous:  # test the code being repaired first (no model cost) so the builder starts from its real faults
+            found = await self.try_on_practice(o, product_id, m, previous, tools, tickets)
+            if found:
+                known = "On the practice copy:\n" + "\n".join(f"- {p}" for p in found)
+        examined, first = await asyncio.gather(checks(), write(known))
         feedback, best = "", None  # best = (score, files)
         tries = int(os.environ.get("HARNESS_BUILD_TRIES", "4"))
         for attempt in range(tries):
