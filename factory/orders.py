@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import pathlib
 import random
 import re
@@ -397,7 +398,8 @@ class Orders:
             (RECORDS / "runs" / f"{run_id}-samples.json").write_text(json.dumps({"tickets": tickets, "records": samples}, indent=1, default=str))
         except Exception as e:
             (RECORDS / "runs" / f"{run_id}-samples-error.txt").write_text(repr(e))
-        sha = await self.model_build(o, product_id, repo, m, version, issue, tools, samples, tickets, initial=True)
+        sha = await self.model_build(o, product_id, repo, m, version, issue, tools, samples, tickets, True,
+                                     self.last_release(repo, product_id, order_id))
         if sha:
             return m, version, sha
         # Last resort: safe triage. It moves no money and hands every case to a person. Disclosed as ungated.
@@ -407,6 +409,19 @@ class Orders:
         sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, harness="template-instantiate",
                                            ungated=True)
         return m, version, sha
+
+    def last_release(self, repo: ProductRepo, product_id: str, order_id: str) -> dict | None:
+        """The app this harness last released for the same order in an earlier run: repairing it costs far less than
+        writing it again, and keeps what already worked."""
+        from .repo import git
+        path = RECORDS / "releases.jsonl"
+        rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        for r in reversed(rows):
+            if r["product_id"] == product_id and r["order_id"] == order_id:
+                files = {f"app/{n}": git(repo.path, "show", f"{r['commit']}:app/{n}", check=False) for n in ("decide.py", "desk.py")}
+                if all("def " in body for body in files.values()):
+                    return {k: v.rstrip("\n") + "\n" for k, v in files.items()}
+        return None
 
     async def try_on_practice(self, o, product_id, m: dict, files: dict, tools: dict, tickets: list) -> list[str]:
         rel = VAR / "smoke" / product_id
@@ -464,7 +479,8 @@ class Orders:
 
         examined, first = await asyncio.gather(checks(), write(""))
         feedback, best = "", None  # best = (score, files)
-        for attempt in range(4):
+        tries = int(os.environ.get("HARNESS_BUILD_TRIES", "4"))
+        for attempt in range(tries):
             self.check_kill()
             files, u, err = first if attempt == 0 else await write(feedback)
             if not files:
@@ -475,7 +491,7 @@ class Orders:
             with (RECORDS / "gate" / "practice.jsonl").open("a") as f:
                 f.write(json.dumps({"product_id": product_id, "version": version, "run_id": run_id, "attempt": attempt,
                                     "tickets": len(tickets), "problems": problems}) + "\n")
-            if problems and attempt < 3:
+            if problems and attempt < tries - 1:
                 feedback = "On the practice copy:\n" + "\n".join(f"- {p}" for p in problems)
                 if best is None:
                     best = (0.0, files)
