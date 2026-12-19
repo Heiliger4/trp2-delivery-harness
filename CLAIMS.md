@@ -63,8 +63,9 @@ world calls timing out (`runs/relay.jsonl`). In run `01a28d58`, 76 of 88 timed-o
   sending the order number as the refund amount; it was never released.
 - **Skip, pause and swap fail** (`subscription_unknown`, `invalid_args`): no record gives the subscription id and the app
   sent the order id. Discovery did not ask how to find it; the question was added after the run.
-- **Rule R16 has no check**, and **the planted-bug test does not apply to model-built products**: `gate/mutation.jsonl`
-  shows 0 of 0 for Larkspur.
+- **Rule R16 has no check.** A planted-bug test written after the shift (`factory/mutate_built.py`) caught 28 of 36
+  bugs in 1.3.0; it missed, among others, flipped statuses and `<=` changed to `<` (last rows of `gate/mutation.jsonl`).
+  It did not run during the run, so the automatic rows there show 0 of 0 for Larkspur.
 - **The builder was shown real tickets recorded in earlier runs of the same scenario** (no expected results). This is
   help a first-time client would not give.
 - **The practice test ran on records, not on the practice copy**, which did not hold the sampled tickets.
