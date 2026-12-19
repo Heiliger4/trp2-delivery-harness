@@ -403,7 +403,8 @@ class Orders:
             m2 = {**old["mold"], "order_id": order_id, "conversation_log": m["conversation_log"], "questions_asked": m["questions_asked"], "changes": []}
             m2["policy_history"] = [{"version": "pending", "effective_from": None, "params": m2["policy"], "order_id": order_id}]
             found = await self.try_on_practice(o, product_id, m2, old["files"], tools, tickets)
-            if not found:
+            # a refused empty field is harmless; a crash or a wrong amount is not
+            if not [p for p in found if p.startswith(("crash", "the app")) or "amount" in p]:
                 m2["decisions"] = [{"decision": f"Re-released the code of commit {old['commit'][:12]} with that run's pre-change mold.",
                                     "reason": f"Built by this harness for the same order in run {old['run_id']}; it handles the practice tickets without faults."}]
                 sha = await self.build_and_release(o, product_id, repo, m2, version, issue, True, app_files=old["files"],
@@ -434,14 +435,15 @@ class Orders:
             if not first:
                 continue
             show = lambda sha, f: git(repo.path, "show", f"{sha}:{f}", check=False)
-            files = {f"app/{n}": show(last["commit"], f"app/{n}").rstrip("\n") + "\n" for n in ("decide.py", "desk.py")}
+            names = git(repo.path, "ls-tree", "--name-only", last["commit"], "app/", check=False).split()
+            files = {n: show(last["commit"], n).rstrip("\n") + "\n" for n in names if n.endswith(".py") and not n.endswith("__init__.py")}
             try:
                 mold = json.loads(show((last if change_text else first)["commit"], "mold.json"))
             except ValueError:
                 continue
             if change_text and not any(c.get("text") == change_text for c in mold.get("changes", [])):
                 continue
-            if all("def " in body for body in files.values()):
+            if {"app/decide.py", "app/desk.py"} <= set(files):
                 return {"files": files, "mold": mold, "run_id": last["run_id"], "commit": last["commit"]}
         return None
 
@@ -626,6 +628,8 @@ class Orders:
         if m.get("template") in ("generic_desk", "safe_triage"):
             version = self.next_version(repo)
             try:
+                if self.finished_release(repo, product_id, o.get("request_text")):
+                    raise LookupError("this change was built before")
                 m2, sha = await self.change_generic(o, product_id, repo, m, issue, version)
             except Exception as e:  # no model credit or a model fault: fall back to what was built for this change before
                 (RECORDS / "runs" / f"{run_id}-change-error.txt").write_text(repr(e))

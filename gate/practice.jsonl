@@ -9,3 +9,5 @@
 {"product_id": "larkspur-pantry-generic-desk", "version": "1.3.0", "run_id": "01a28ed7-3b57-74ed-bbaf-554a316e021f", "attempt": 1, "tickets": 27, "problems": []}
 {"product_id": "larkspur-pantry-generic-desk", "version": "1.3.0", "run_id": "01a28ed7-3b57-74ed-bbaf-554a316e021f", "attempt": 2, "tickets": 27, "problems": []}
 {"product_id": "larkspur-pantry-generic-desk", "version": "1.3.0", "run_id": "01a28ed7-3b57-74ed-bbaf-554a316e021f", "attempt": 3, "tickets": 27, "problems": []}
+{"product_id": "larkspur-pantry-generic-desk", "version": "1.4.0", "run_id": "01a29081-b605-7653-b4d1-4dc772320046", "attempt": 0, "tickets": 31, "problems": ["subscription_pause was called with an empty until_week: ask the customer instead"]}
+{"product_id": "larkspur-pantry-generic-desk", "version": "1.4.0", "run_id": "01a29081-b605-7653-b4d1-4dc772320046", "attempt": 1, "tickets": 31, "problems": []}

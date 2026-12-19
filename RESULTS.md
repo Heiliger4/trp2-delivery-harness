@@ -8,12 +8,12 @@ Model cost is the ledger's estimate from token counts and the price table in `fa
 | Product | Stage | Runs | Total s | Mean s | Tokens in | Tokens out | Cost USD |
 |---|---|---|---|---|---|---|---|
 | check-client-name-generic-desk | discover | 2 | 0.00 | 0.00 | 0 | 0 | 0.0000 |
-| contract-check-shop-refund-desk | analyse | 2 | 0.05 | 0.02 | 0 | 0 | 0.0000 |
-| contract-check-shop-refund-desk | analyse-change | 2 | 28.81 | 14.41 | 475 | 1074 | 0.0053 |
-| contract-check-shop-refund-desk | deploy | 4 | 1.26 | 0.32 | 0 | 0 | 0.0000 |
-| contract-check-shop-refund-desk | discover | 4 | 743.77 | 185.94 | 9941 | 5204 | 0.0125 |
-| contract-check-shop-refund-desk | evaluate | 4 | 0.69 | 0.17 | 0 | 0 | 0.0000 |
-| contract-check-shop-refund-desk | implement | 4 | 0.08 | 0.02 | 0 | 0 | 0.0000 |
+| contract-check-shop-refund-desk | analyse | 4 | 0.10 | 0.02 | 0 | 0 | 0.0000 |
+| contract-check-shop-refund-desk | analyse-change | 4 | 28.81 | 7.20 | 475 | 1074 | 0.0053 |
+| contract-check-shop-refund-desk | deploy | 8 | 2.53 | 0.32 | 0 | 0 | 0.0000 |
+| contract-check-shop-refund-desk | discover | 6 | 787.46 | 131.24 | 9941 | 5204 | 0.0125 |
+| contract-check-shop-refund-desk | evaluate | 8 | 1.52 | 0.19 | 0 | 0 | 0.0000 |
+| contract-check-shop-refund-desk | implement | 8 | 0.17 | 0.02 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | analyse | 4 | 0.11 | 0.03 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | analyse-change | 4 | 0.01 | 0.00 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | deploy | 11 | 6.41 | 0.58 | 0 | 0 | 0.0000 |
@@ -21,15 +21,15 @@ Model cost is the ledger's estimate from token counts and the price table in `fa
 | halden-trail-refund-desk | evaluate | 11 | 2.45 | 0.22 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | implement | 11 | 0.26 | 0.02 | 0 | 0 | 0.0000 |
 | larkspur-pantry-generic-desk | adjudicate | 11 | 183.91 | 16.72 | 136316 | 3683 | 0.1299 |
-| larkspur-pantry-generic-desk | analyse | 3 | 77.79 | 25.93 | 21308 | 13258 | 0.1194 |
+| larkspur-pantry-generic-desk | analyse | 4 | 93.35 | 23.34 | 27294 | 17230 | 0.1220 |
 | larkspur-pantry-generic-desk | analyse-change | 3 | 24.09 | 8.03 | 4593 | 5203 | 0.0085 |
-| larkspur-pantry-generic-desk | deploy | 4 | 1.48 | 0.37 | 0 | 0 | 0.0000 |
-| larkspur-pantry-generic-desk | discover | 3 | 860.67 | 286.89 | 25107 | 7827 | 0.0798 |
-| larkspur-pantry-generic-desk | evaluate | 19 | 2.96 | 0.16 | 0 | 0 | 0.0000 |
-| larkspur-pantry-generic-desk | examine | 4 | 167.00 | 41.75 | 24862 | 19802 | 0.1376 |
-| larkspur-pantry-generic-desk | implement | 19 | 0.54 | 0.03 | 276265 | 122471 | 0.7664 |
+| larkspur-pantry-generic-desk | deploy | 5 | 1.90 | 0.38 | 0 | 0 | 0.0000 |
+| larkspur-pantry-generic-desk | discover | 4 | 939.29 | 234.82 | 38646 | 12846 | 0.0837 |
+| larkspur-pantry-generic-desk | evaluate | 20 | 2.96 | 0.15 | 0 | 0 | 0.0000 |
+| larkspur-pantry-generic-desk | examine | 5 | 178.23 | 35.65 | 31010 | 21143 | 0.1389 |
+| larkspur-pantry-generic-desk | implement | 22 | 0.60 | 0.03 | 276265 | 122471 | 0.7961 |
 
-Total over 134 stage runs: 2960.20 s, $1.2594.
+Total over 160 stage runs: 3111.99 s, $1.2969.
 
 ## Per release and per accepted change
 
@@ -53,6 +53,12 @@ Total over 134 stage runs: 2960.20 s, $1.2594.
 | contract-check-shop-refund-desk | 1.2.0 | check-order-1 (new) | 5 | 520.24 | 0.0000 |
 | larkspur-pantry-generic-desk | 1.2.0 | larkspur-order-1 (new) | 18 | 713.98 | 0.0485 |
 | larkspur-pantry-generic-desk | 1.3.0 | larkspur-change-1 (change) | 19 | 118.32 | 0.0504 |
+| contract-check-shop-refund-desk | 1.4.0 | check-order-1 (new) | 5 | 25.88 | 0.0000 |
+| contract-check-shop-refund-desk | 1.6.0 | check-order-1 (new) | 5 | 18.95 | 0.0000 |
+| contract-check-shop-refund-desk | 1.7.0 | check-change-1 (change) | 4 | 0.70 | 0.0000 |
+| larkspur-pantry-generic-desk | 1.4.0 | larkspur-order-1 (new) | 6 | 105.86 | 0.0077 |
+| larkspur-pantry-generic-desk | 1.5.0 | larkspur-order-1 (new) | 1 | 0.01 | 0.0297 |
+| larkspur-pantry-generic-desk | 1.6.0 | larkspur-change-1 (change) | 1 | 0.01 | 0.0000 |
 
 ## Per delivery
 
@@ -67,6 +73,9 @@ Total over 134 stage runs: 2960.20 s, $1.2594.
 | 01a28de3-46f5-72ac-a8f3-a41182b02a6e | 256 | 21 | 235 | 0 | 29789 | 39206 | 39770 | 1.1.0: 256 | 0.00406 (build cost spread over deliveries; the app itself calls no model) |
 | 01a28eac-109c-768e-a978-74614ebdcbcb | 3 | 3 | 0 | 0 | 2055 | 2055 | 7879 | 1.2.0: 3 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 | 01a28ed7-3b57-74ed-bbaf-554a316e021f | 311 | 22 | 289 | 0 | 33880 | 39791 | 39815 | 1.2.0: 170, 1.3.0: 141 | 0.00032 (build cost spread over deliveries; the app itself calls no model) |
+| 01a28f6a-bbb5-7779-91ec-d107281f2077 | 2 | 1 | 1 | 0 | 24406 | 9168 | 39643 | 1.4.0: 1, 1.5.0: 1 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
+| 01a2907e-5b32-7229-97f0-c5f09d13bdba | 3 | 3 | 0 | 0 | 2374 | 2374 | 2564 | 1.6.0: 1, 1.7.0: 2 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
+| 01a29081-b605-7653-b4d1-4dc772320046 | 40 | 7 | 33 | 0 | 1322 | 4992 | 6094 | 1.4.0: 40 | 0.00019 (build cost spread over deliveries; the app itself calls no model) |
 | check-run_id | 1 | 0 | 0 | 1 | 0 | 0 | 0 | None: 1 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 | no-run | 18 | 18 | 0 | 0 | 3603 | 4193 | 5030 | 1.0.0: 18 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 
@@ -106,6 +115,11 @@ Total over 134 stage runs: 2960.20 s, $1.2594.
 - larkspur-pantry-generic-desk 1.3.0 `0c48f2dd46`: FAIL 13/17 checks, money cases run k=3 times (2026-12-19T15:40:58Z)
 - larkspur-pantry-generic-desk 1.3.0 `a90c851f17`: FAIL 13/17 checks, money cases run k=3 times (2026-12-19T15:41:39Z)
 - larkspur-pantry-generic-desk 1.3.0 `4b96af9347`: pass 0/0 checks, money cases run k=0 times (2026-12-19T15:41:49Z)
+- contract-check-shop-refund-desk 1.4.0 `2cc9f2b64e`: pass 41/41 checks, money cases run k=3 times (2026-12-19T17:48:13Z)
+- contract-check-shop-refund-desk 1.5.0 `1e1a02f0e3`: pass 41/41 checks, money cases run k=3 times (2026-12-19T17:48:26Z)
+- contract-check-shop-refund-desk 1.6.0 `4b107f5dc0`: pass 41/41 checks, money cases run k=3 times (2026-12-19T22:49:08Z)
+- contract-check-shop-refund-desk 1.7.0 `a4846e44d1`: pass 41/41 checks, money cases run k=3 times (2026-12-19T22:49:19Z)
+- larkspur-pantry-generic-desk 1.4.0 `1617664157`: pass 0/0 checks, money cases run k=0 times (2026-12-19T22:55:02Z)
 - Mutation test of halden-trail-refund-desk 1.0.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.1.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.2.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
@@ -122,6 +136,10 @@ Total over 134 stage runs: 2960.20 s, $1.2594.
 - Mutation test of larkspur-pantry-generic-desk 1.2.0: 0 of 0 planted bugs caught. 
 - Mutation test of larkspur-pantry-generic-desk 1.3.0: 0 of 0 planted bugs caught. 
 - Mutation test of larkspur-pantry-generic-desk 1.3.0: 28 of 36 planted bugs caught. line 39: condition negated: caught by closed_ticket_no_action, missing_refund_exact_threshold, missing_refund_over_threshold; line 44: condition negated: caught by missing_refund_exact_threshold, missing_refund_over_threshold, missing_refund_under_threshold; line 51: condition negated: caught by missing_refund_exact_threshold, missing_refund_over_threshold, missing_refund_under_threshold; line 68: condition negated: caught by missing_refund_exact_threshold, missing_refund_over_threshold, missing_refund_under_threshold; line 74: condition negated: caught by missing_refund_exact_threshold, missing_refund_over_threshold, missing_refund_under_threshold; line 91: condition negated: caught by spoiled_with_photo_exact_threshold, spoiled_with_photo_under_threshold; line 52: condition negated: caught by swap_allergen_refused; line 60: condition negated: MISSED; line 68: comparison Eq -> NotEq: caught by missing_refund_exact_threshold, missing_refund_over_threshold, missing_refund_under_threshold; line 74: comparison Eq -> NotEq: caught by missing_refund_exact_threshold, missing_refund_over_threshold, missing_refund_under_threshold; line 77: condition negated: caught by missing_refund_exact_threshold, missing_refund_over_threshold, missing_refund_under_threshold; line 81: condition negated: caught by missing_refund_exact_threshold, missing_refund_over_threshold, missing_refund_under_threshold; line 91: comparison Eq -> NotEq: caught by spoiled_with_photo_exact_threshold, spoiled_with_photo_under_threshold; line 92: condition negated: caught by spoiled_with_photo_exact_threshold, spoiled_with_photo_under_threshold, spoiled_without_photo; line 96: condition negated: caught by spoiled_with_photo_exact_threshold, spoiled_with_photo_under_threshold; line 100: condition negated: caught by spoiled_with_photo_exact_threshold, spoiled_with_photo_under_threshold; line 52: comparison Eq -> NotEq: caught by swap_allergen_refused; line 53: condition negated: caught by swap_allergen_refused, swap_out_of_stock_escalated; line 56: condition negated: MISSED; line 77: comparison LtE -> Lt: MISSED; line 81: comparison GtE -> Gt: caught by missing_refund_exact_threshold; line 96: comparison LtE -> Lt: MISSED; line 100: comparison GtE -> Gt: caught by spoiled_with_photo_exact_threshold; line 110: status 'pending' flipped: caught by unresolved_other_escalated; line 46: status 'pending' flipped: MISSED; line 64: status 'pending' flipped: caught by closed_ticket_no_action, subscription_after_cutoff, subscription_at_cutoff_boundary; line 69: status 'pending' flipped: MISSED; line 86: status 'solved' flipped: caught by missing_refund_under_threshold; line 105: status 'solved' flipped: caught by spoiled_with_photo_under_threshold; line 78: status 'pending' flipped: MISSED; line 82: status 'pending' flipped: caught by missing_refund_exact_threshold, missing_refund_over_threshold; line 93: status 'pending' flipped: caught by spoiled_without_photo; line 97: status 'pending' flipped: MISSED; line 101: status 'pending' flipped: caught by spoiled_with_photo_exact_threshold; line 54: status 'solved' flipped: caught by swap_allergen_refused; line 57: status 'pending' flipped: caught by swap_out_of_stock_escalated
+- Mutation test of contract-check-shop-refund-desk 1.4.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of contract-check-shop-refund-desk 1.6.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of contract-check-shop-refund-desk 1.7.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of larkspur-pantry-generic-desk 1.4.0: 0 of 0 planted bugs caught. 
 
 ## Routing changes
 

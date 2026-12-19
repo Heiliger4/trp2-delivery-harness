@@ -140,7 +140,7 @@ class Traffic:
     @staticmethod
     def _unfinished(res: dict) -> bool:
         s = str(res.get("summary", "")).lower()
-        return res.get("status") == "deferred" and (bool(res.get("retry")) or "unavailable" in s or "error occurred" in s)
+        return res.get("status") == "deferred" and (bool(res.get("retry")) or "unavailable" in s or "error occurred" in s or "could not read" in s or "deadline reached" in s)
 
     async def _finish(self, body: dict):
         """A ticket deferred only because a service failed is not done: hand it to the live app again, with growing waits.

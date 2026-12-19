@@ -84,6 +84,12 @@ world calls timing out (`runs/relay.jsonl`). In run `01a28d58`, 76 of 88 timed-o
   the practice test, and falls back to that run's change release if a new change build fails. A run made this way does
   **not** show a build from scratch for a new client. Run `01a29081` repaired earlier code with a weak new mold
   (approval limit "unknown", no checks) and was abandoned.
+- **Releases 1.5.0 and 1.6.0 are an offline repair** (run id `offline-repair-20261220`), not built during a Sim Hours
+  run. A person (the operator, through the coding agent) compared each recorded ticket's outcome with the client's
+  rules, wrote the list of faults and the expected money, and the builder model rewrote the code from it. No code was
+  written by hand. So the rule "no human-reviewed outcomes" does not hold for these versions, and they are tuned to
+  tickets seen in earlier runs of this scenario. On those tickets 4 of 52 decisions still differ from our reading of
+  the rules (LK-10 and LK-14, before and after the change). The holdout checks were not run on them.
 - **The refund-desk code was written by a coding agent while the harness was built**, not by the harness during a run.
 - **The refund-desk holdout cases were written by the same coding agent that wrote the template.** That is not an
   independent examiner; for model-built products the examiner is a different model family.
