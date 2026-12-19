@@ -9,12 +9,13 @@ from __future__ import annotations
 import asyncio
 import json
 import pathlib
+import random
 import re
 import shutil
 import time
 import traceback
 
-from appkit.mcp_client import MCPClient
+from appkit.mcp_client import MCPClient, ToolError
 
 from . import discovery, examiner, llm, mold as moldlib, smoke
 from .config import (GITHUB_TOKEN, KILL_SWITCH, PUBLIC_URL, RECORDS, TEMPLATES, VAR)
@@ -23,6 +24,31 @@ from .ledger import Stage
 from .repo import ProductRepo
 
 STATE_FILE = VAR / "orders.json"
+
+
+class PatientClient(MCPClient):
+    """The builder's connection to the client's world. A busy or slow server must not fail an order: wait and try again,
+    with growing waits and some randomness (the clock is paused while we build)."""
+
+    async def _patient(self, make, patience: float = 600):
+        wait, end = 2.0, time.time() + patience
+        while True:
+            try:
+                return await make()
+            except Exception as e:
+                transient = e.transient if isinstance(e, ToolError) else True  # network errors and timeouts
+                if not transient or getattr(e, "status", None) in (401, 403) or time.time() + wait > end:
+                    raise
+                await asyncio.sleep(wait * random.uniform(0.7, 1.3))
+                wait = min(wait * 2, 30)
+
+    async def initialize(self):
+        return await self._patient(lambda: super(PatientClient, self).initialize())
+
+    async def request(self, method: str, params: dict | None = None, timeout: float | None = None):
+        if method == "initialize":
+            return await super().request(method, params, timeout)
+        return await self._patient(lambda: super(PatientClient, self).request(method, params, timeout))
 
 
 def slug(s: str) -> str:
@@ -155,7 +181,7 @@ class Orders:
 
     # ------------------------------------------------------------ helpers
     def factory_client(self, o) -> MCPClient:
-        return MCPClient(o["world"]["mcp_url"], o["world"]["factory_token"], timeout=90, name="delivery-harness-factory")
+        return PatientClient(o["world"]["mcp_url"], o["world"]["factory_token"], timeout=60, name="delivery-harness-factory")
 
     def next_version(self, repo: ProductRepo, bump: str = "minor") -> str:
         from .repo import git

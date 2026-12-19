@@ -144,6 +144,8 @@ async def main():
             if hit is None:
                 same = [v for k, v in records.items() if k.startswith(tool + "|") and set(args.values()) <= set(json.loads(k.split("|", 1)[1]).values())]
                 hit = same[0] if same else None
+            if hit is None and "search" in tool.split("_"):
+                return {"ticket_ids": []}  # the real service answers an empty list
             if hit is None:
                 events.append({"event": "no_record", "tool": tool, "args": args})
                 from appkit.mcp_client import ToolError

@@ -137,7 +137,7 @@ async def implement(mold: dict, tools: dict, usage: llm.Usage, feedback: str = "
     user = (f"Mold:\n{json.dumps(mold, indent=1)[:20000]}\n\nServices:\n{_services_doc(tools)}\n\n"
             f"A reference app the factory built for a different client (a refund desk); follow its structure, not its rules:\n"
             f"--- app/decide.py ---\n{ref}\n--- app/desk.py ---\n{ref_desk}\n" + (f"\n\nReal records from the client's practice copy (these are the true response shapes):\n{samples}" if samples else "")
-            + ("".join(f"\n\nThe version now live; change only what the mold changes require:\n--- {k} ---\n{v}" for k, v in (previous or {}).items()))
+            + ("".join(f"\n\nExisting code. Keep what works and change only what is needed:\n--- {k} ---\n{v}" for k, v in (previous or {}).items()))
             + (f"\n\nYour last attempt failed. Fix these:\n{feedback}" if feedback else ""))
     text = await llm.chat("implement", sys, user, usage, max_tokens=32000, timeout=600)
     files = {p: body.strip().strip("`").removeprefix("python\n") + "\n" for p, body in FILE_RE.findall(text)}

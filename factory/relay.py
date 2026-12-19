@@ -45,9 +45,17 @@ class Relay:
         self.last_ok = time.time()
 
     async def run(self):
-        await self.client.initialize()
-        tools = await self.client.list_tools()
-        _log({"event": "relay_connected", "tools": list(tools)})
+        wait = 2
+        while not self.stop:  # the relay may be down at startup: keep trying, never give up silently
+            try:
+                await asyncio.wait_for(self.client.initialize(), timeout=30)
+                tools = await asyncio.wait_for(self.client.list_tools(), timeout=30)
+                _log({"event": "relay_connected", "tools": list(tools)})
+                break
+            except Exception as e:
+                _log({"event": "relay_connect_error", "error": repr(e)[:300]})
+                await asyncio.sleep(wait)
+                wait = min(wait * 2, 30)
         await asyncio.gather(*(self.poll(i) for i in range(self.workers)))
 
     async def poll(self, n: int):
