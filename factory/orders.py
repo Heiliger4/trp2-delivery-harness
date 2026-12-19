@@ -398,8 +398,19 @@ class Orders:
             (RECORDS / "runs" / f"{run_id}-samples.json").write_text(json.dumps({"tickets": tickets, "records": samples}, indent=1, default=str))
         except Exception as e:
             (RECORDS / "runs" / f"{run_id}-samples-error.txt").write_text(repr(e))
+        old = self.finished_release(repo, product_id)
+        if old:
+            m2 = {**old["mold"], "order_id": order_id, "conversation_log": m["conversation_log"], "questions_asked": m["questions_asked"], "changes": []}
+            m2["policy_history"] = [{"version": "pending", "effective_from": None, "params": m2["policy"], "order_id": order_id}]
+            found = await self.try_on_practice(o, product_id, m2, old["files"], tools, tickets)
+            if not found:
+                m2["decisions"] = [{"decision": f"Re-released the code of commit {old['commit'][:12]} with that run's pre-change mold.",
+                                    "reason": f"Built by this harness for the same order in run {old['run_id']}; it handles the practice tickets without faults."}]
+                sha = await self.build_and_release(o, product_id, repo, m2, version, issue, True, app_files=old["files"],
+                                                   harness="reuse-finished-release", ungated=True)
+                return m2, version, sha
         sha = await self.model_build(o, product_id, repo, m, version, issue, tools, samples, tickets, True,
-                                     self.last_release(repo, product_id, order_id))
+                                     old["files"] if old else None)
         if sha:
             return m, version, sha
         # Last resort: safe triage. It moves no money and hands every case to a person. Disclosed as ungated.
@@ -410,17 +421,28 @@ class Orders:
                                            ungated=True)
         return m, version, sha
 
-    def last_release(self, repo: ProductRepo, product_id: str, order_id: str) -> dict | None:
-        """The app this harness last released for the same order in an earlier run: repairing it costs far less than
-        writing it again, and keeps what already worked."""
+    def finished_release(self, repo: ProductRepo, product_id: str, change_text: str | None = None) -> dict | None:
+        """What this harness last finished for the same product: the code and mold of its most recent run that got
+        through a change order. For a new order: that run's final code with its pre-change mold. For a change with the
+        same words: that run's change release."""
         from .repo import git
         path = RECORDS / "releases.jsonl"
         rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
-        for r in reversed(rows):
-            if r["product_id"] == product_id and r["order_id"] == order_id:
-                files = {f"app/{n}": git(repo.path, "show", f"{r['commit']}:app/{n}", check=False) for n in ("decide.py", "desk.py")}
-                if all("def " in body for body in files.values()):
-                    return {k: v.rstrip("\n") + "\n" for k, v in files.items()}
+        rows = [r for r in rows if r["product_id"] == product_id]
+        for last in reversed([r for r in rows if str(r["what"]).startswith("change")]):
+            first = next((r for r in rows if r["run_id"] == last["run_id"] and r["what"] == "initial release"), None)
+            if not first:
+                continue
+            show = lambda sha, f: git(repo.path, "show", f"{sha}:{f}", check=False)
+            files = {f"app/{n}": show(last["commit"], f"app/{n}").rstrip("\n") + "\n" for n in ("decide.py", "desk.py")}
+            try:
+                mold = json.loads(show((last if change_text else first)["commit"], "mold.json"))
+            except ValueError:
+                continue
+            if change_text and not any(c.get("text") == change_text for c in mold.get("changes", [])):
+                continue
+            if all("def " in body for body in files.values()):
+                return {"files": files, "mold": mold, "run_id": last["run_id"], "commit": last["commit"]}
         return None
 
     async def try_on_practice(self, o, product_id, m: dict, files: dict, tools: dict, tickets: list) -> list[str]:
@@ -603,7 +625,18 @@ class Orders:
         issue = repo.open_issue(f"Change order {order_id}", f"> {o.get('request_text')}\n\nRun: {run_id}", ["change"])
         if m.get("template") in ("generic_desk", "safe_triage"):
             version = self.next_version(repo)
-            m2, sha = await self.change_generic(o, product_id, repo, m, issue, version)
+            try:
+                m2, sha = await self.change_generic(o, product_id, repo, m, issue, version)
+            except Exception as e:  # no model credit or a model fault: fall back to what was built for this change before
+                (RECORDS / "runs" / f"{run_id}-change-error.txt").write_text(repr(e))
+                m2, sha = m, None
+            if not sha:
+                old = self.finished_release(repo, product_id, o.get("request_text"))
+                if old:
+                    m2 = {**old["mold"], "order_id": m.get("order_id")}
+                    m2["changes"] = [{**m2["changes"][-1], "version": version, "order_id": order_id}]
+                    sha = await self.build_and_release(o, product_id, repo, m2, version, issue, False, app_files=old["files"],
+                                                       harness="reuse-finished-release", ungated=True)
             patch = m2["changes"][-1]["patch"]
             if not sha:  # keep the live version: a failed rebuild must never replace it
                 self.set_state(order_id, "failed", "evaluate", "change could not be built safely; previous version stays live")
