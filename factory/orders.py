@@ -45,8 +45,12 @@ class PatientClient(MCPClient):
     async def initialize(self):
         return await self._patient(lambda: super(PatientClient, self).initialize())
 
+    async def call(self, name: str, args: dict, timeout: float | None = None):
+        # tool-level errors ("the call failed; try again") surface here, above request()
+        return await self._patient(lambda: super(PatientClient, self).call(name, args, timeout))
+
     async def request(self, method: str, params: dict | None = None, timeout: float | None = None):
-        if method == "initialize":
+        if method in ("initialize", "tools/call"):
             return await super().request(method, params, timeout)
         return await self._patient(lambda: super(PatientClient, self).request(method, params, timeout))
 
