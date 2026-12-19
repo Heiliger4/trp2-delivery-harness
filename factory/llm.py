@@ -143,7 +143,7 @@ async def chat(stage: str, system: str, user: str, usage: Usage | None = None, m
                     if r.status_code == 200:
                         model = m
                         break
-                    if r.status_code not in (429, 500, 502, 503, 504):
+                    if r.status_code not in (402, 429, 500, 502, 503, 504):  # 402: out of credit, try the next (free) model
                         r.raise_for_status()
                 if r is not None and r.status_code == 200:
                     break
