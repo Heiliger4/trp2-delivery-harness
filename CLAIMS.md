@@ -55,6 +55,12 @@ world calls timing out (`runs/relay.jsonl`). In run `01a28d58`, 76 of 88 timed-o
   marked UNGATED (`gate/gate.jsonl`, `ledger/ledger.jsonl`). The judge upheld the check against the builder on address changes.
 - **The release threshold was lowered during the day**, from 60% to 40% of checks, so that a safe model-built app is
   released instead of the hand-everything-to-a-person fallback. Versions that move more money than allowed are still refused.
+- **In run `01a28ed7`, version 1.2.0 refunded 100 times too little** (13 minor units for a €12.50 meal): it read the
+  order lines' euro prices as cents. It served the shift until the change order; 1.3.0 sends the right amounts. The
+  holdout checks did not catch it, because they test `decide()` and the conversion was in the code that gathers facts.
+  The practice test now flags such amounts.
+- **The checks do not test the calls sent to the services.** A later offline repair by another model passed them while
+  sending the order number as the refund amount; it was never released.
 - **Skip, pause and swap fail** (`subscription_unknown`, `invalid_args`): no record gives the subscription id and the app
   sent the order id. Discovery did not ask how to find it; the question was added after the run.
 - **Rule R16 has no check**, and **the planted-bug test does not apply to model-built products**: `gate/mutation.jsonl`
