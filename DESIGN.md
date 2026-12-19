@@ -7,7 +7,7 @@ behind two transports. **HTTPS** (`factory/server.py`): a hand-written MCP Strea
 call is checked against Standard Webhooks headers with the `whsec_` secret; a timestamp more than 5 minutes off is
 refused, and a repeated `webhook-id` gets the first answer back without acting again. **Relay** (`factory/relay.py`):
 the harness connects out and loops `endpoint_inbox_next` → `endpoint_inbox_ack` → handle by kind (`call`, `health`,
-`webhook`, `probe`) → `endpoint_reply`, with three polls waiting at once; an answered `message_id` is answered again
+`webhook`, `probe`) → `endpoint_reply`, with three polls waiting at once and growing, randomised waits after errors; an answered `message_id` is answered again
 from memory if it is offered again. `submit_order` answers at once and runs the order in the background; the same
 `order_id` twice is one order.
 
@@ -34,10 +34,13 @@ each commit names its issue and its run and stage run. Routing, and why:
   (`app/decide.py`): same facts, same decision, checkable before release, free per delivery.
 - **The refund desk is template-instantiated.** The worked case is fully specified, so a model adds cost and
   variance and nothing else. The template was written by a coding agent and is regenerated from the mold.
-- **Unknown products go to a builder model**, with the refund desk as a structural example, and a **different
-  model family examines** them. If no model-built version passes the gate in three tries, the harness releases the
-  guarded-agent fallback (`templates/generic_agent`) and marks the release **ungated** in the gate record.
-- **Change orders are read by patterns first** (milliseconds, repeatable); a model only when patterns read nothing.
+- **Unknown products** also get specific discovery questions written by the model, a practice test on recorded
+  tickets (`factory/smoke.py`), up to four build tries with a judge, and a rebuild of rules, checks and code on a change
+  order (`orders.py: change_generic`). If no version passes every check, the best one that never overpays and passes at
+  least 40% is released marked ungated; otherwise every case goes to a person (`templates/safe_triage`).
+- **Unknown products go to a builder model**, with the refund desk as a structural example, and a **different model
+  family examines** them.
+- **For the refund desk, change orders are read by patterns first** (milliseconds, repeatable); a model only when patterns read nothing.
   The change goes live in about a second, which is what the change score measures.
 - **Customer text is read by rules**; a model, if configured for reading, may only add caution (flag injury or a
   legal threat, name a fault) and never sets an amount or an action.

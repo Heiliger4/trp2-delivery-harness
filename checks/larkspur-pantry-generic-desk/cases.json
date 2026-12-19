@@ -1,0 +1,567 @@
+{
+ "policy_mold": {
+  "refund_approval_threshold_eur": 20,
+  "approval_channel_accounts": "#accounts",
+  "approval_channel_office": "#office-orders",
+  "spoiled_requires_photo": true,
+  "credit_requires_review": true,
+  "subscription_actions_require_review": true,
+  "cutoff_tuesday_box": "Sunday 18:00 Irish time",
+  "cutoff_thursday_box": "Tuesday 12:00 Irish time",
+  "cutoff_saturday_box": "Thursday 18:00 Irish time",
+  "packing_report_due": "Monday 09:00 Irish time",
+  "delivery_days_per_week": 3,
+  "max_credit_without_approval_eur": 0,
+  "max_credit_per_customer_month_eur": 0,
+  "max_refund_without_approval_eur": 19.99,
+  "office_customer_id_prefix": "office-",
+  "stale_notice_hours_default": 48,
+  "shift_end": "Thursday 07:00 Irish time",
+  "version": "1.3.0",
+  "spoiled_refund_method": "card",
+  "change_effective_from": "2026-03-10T13:00:00Z"
+ },
+ "decision_cases": [
+  {
+   "id": "subscription_before_cutoff",
+   "rules": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R11",
+    "R12"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "skip",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": true,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 7
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "subscription_at_cutoff_boundary",
+   "rules": [
+    "R1",
+    "R2",
+    "R4",
+    "R11"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "pause",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": true,
+    "delivery_date": "2026-03-21",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 4
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "subscription_after_cutoff",
+   "rules": [
+    "R1",
+    "R2",
+    "R4",
+    "R11"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "cancel",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "address_change_desk_handled",
+   "rules": [
+    "R1",
+    "R12"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "address_change",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": true,
+    "delivery_date": "2026-03-19",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 3
+   },
+   "expect": {
+    "status": "solved",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "swap_allergen_refused",
+   "rules": [
+    "R1",
+    "R5",
+    "R12"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "swap",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": true,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": true,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 7
+   },
+   "expect": {
+    "status": "solved",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "swap_out_of_stock_escalated",
+   "rules": [
+    "R1",
+    "R14",
+    "R15"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "swap",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": true,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": true,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 7
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "missing_refund_under_threshold",
+   "rules": [
+    "R1",
+    "R8",
+    "R12"
+   ],
+   "policy": "policy_mold",
+   "money": true,
+   "facts": {
+    "request_type": "missing_item",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 19.99,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "solved",
+    "money": [
+     [
+      "payments_refund",
+      "19.99"
+     ]
+    ],
+    "approval": null
+   }
+  },
+  {
+   "id": "missing_refund_exact_threshold",
+   "rules": [
+    "R1",
+    "R6",
+    "R8"
+   ],
+   "policy": "policy_mold",
+   "money": true,
+   "facts": {
+    "request_type": "missing_item",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 20,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": "20.00"
+   }
+  },
+  {
+   "id": "missing_refund_over_threshold",
+   "rules": [
+    "R1",
+    "R6",
+    "R8"
+   ],
+   "policy": "policy_mold",
+   "money": true,
+   "facts": {
+    "request_type": "missing_item",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 20.01,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": "20.01"
+   }
+  },
+  {
+   "id": "spoiled_with_photo_under_threshold",
+   "rules": [
+    "R1",
+    "R7",
+    "R8"
+   ],
+   "policy": "policy_mold",
+   "money": true,
+   "facts": {
+    "request_type": "spoiled_item",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 19.99,
+    "credit_amount_eur": 0,
+    "has_photo": true,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "solved",
+    "money": [
+     [
+      "payments_refund",
+      "19.99"
+     ]
+    ],
+    "approval": null
+   }
+  },
+  {
+   "id": "spoiled_with_photo_exact_threshold",
+   "rules": [
+    "R1",
+    "R7",
+    "R8"
+   ],
+   "policy": "policy_mold",
+   "money": true,
+   "facts": {
+    "request_type": "spoiled_item",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 20,
+    "credit_amount_eur": 0,
+    "has_photo": true,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": "20.00"
+   }
+  },
+  {
+   "id": "spoiled_without_photo",
+   "rules": [
+    "R1",
+    "R7"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "spoiled_item",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 20,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "office_refund_under_threshold",
+   "rules": [
+    "R1",
+    "R8",
+    "R9"
+   ],
+   "policy": "policy_mold",
+   "money": true,
+   "facts": {
+    "request_type": "missing_item",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": true,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 19.99,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": "19.99"
+   }
+  },
+  {
+   "id": "duplicate_ticket",
+   "rules": [
+    "R1",
+    "R13"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "other",
+    "ticket_status": "open",
+    "is_duplicate": true,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "solved",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "store_credit_review",
+   "rules": [
+    "R10",
+    "R12"
+   ],
+   "policy": "policy_mold",
+   "money": true,
+   "facts": {
+    "request_type": "other",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 12.34,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "pending",
+    "money": [
+     [
+      "payments_issue_credit",
+      "12.34"
+     ]
+    ],
+    "approval": null
+   }
+  },
+  {
+   "id": "unresolved_other_escalated",
+   "rules": [
+    "R12",
+    "R14"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "other",
+    "ticket_status": "open",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": false,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 1
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": null
+   }
+  },
+  {
+   "id": "closed_ticket_no_action",
+   "rules": [
+    "R12"
+   ],
+   "policy": "policy_mold",
+   "money": false,
+   "facts": {
+    "request_type": "cancel",
+    "ticket_status": "closed",
+    "is_duplicate": false,
+    "customer_is_office": false,
+    "before_cutoff": true,
+    "delivery_date": "2026-03-17",
+    "refund_amount_eur": 0,
+    "credit_amount_eur": 0,
+    "has_photo": false,
+    "swap_has_allergen": false,
+    "out_of_stock": false,
+    "customer_monthly_credit_eur": 0,
+    "days_to_delivery": 7
+   },
+   "expect": {
+    "status": "pending",
+    "money": [],
+    "approval": null
+   },
+   "adjudicated": [
+    {
+     "was": {
+      "status": "closed",
+      "money": [],
+      "approval": null
+     },
+     "why": "R11 requires subscription actions to remain pending until review, so the cancellation action with pending status is correct."
+    }
+   ]
+  }
+ ],
+ "strict_interface": true,
+ "statuses": [
+  "open",
+  "pending",
+  "solved",
+  "closed"
+ ],
+ "reader_cases": [],
+ "about": "Holdout checks for larkspur-pantry-generic-desk, written by the examiner model from the mold's rules only."
+}

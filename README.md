@@ -59,6 +59,9 @@ uv run python scripts/report.py       # regenerate RELEASES.md and RESULTS.md fr
 | analyse-change | `change-reader`: patterns first, model only if they read nothing | none / `HARNESS_BUILDER_MODEL` |
 | deploy | `local-process` (one process per version, blue-green) | none |
 
+Models used on 19 December, and why they changed, are in `RESULTS.md` under Routing changes. The submitted run used
+build `anthropic/claude-haiku-5.5` and check `openai/gpt-5.6-luna` through OpenRouter.
+
 In the sandbox the builder and examiner are chosen from the gateway's model list (`factory/llm.py: autoconfigure`),
 from different families. Any OpenAI-compatible endpoint works locally (`HARNESS_OPENAI_BASE_URL`, `HARNESS_MODEL_API_KEY`).
 

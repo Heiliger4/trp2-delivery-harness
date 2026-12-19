@@ -1,0 +1,9 @@
+14:23:36 records 148 tickets 15 questions 60
+14:24:17 mold rules 15
+14:30:14 attempt 0 problems 3
+14:30:14    crash on LK-4: TypeError('cannot unpack non-iterable NoneType object')
+14:30:14    crash on LR-2: TypeError('cannot unpack non-iterable int object')
+14:30:14    crash on LR-4: TypeError('cannot unpack non-iterable int object')
+14:35:53 attempt 1 problems 0
+14:36:38 checks 22
+14:36:38 gate 17 / 22  release rel1

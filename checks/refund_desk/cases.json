@@ -1,5 +1,5 @@
 {
- "about": "Holdout checks for the refund desk. Written from the client's rules (Halden Trail returns policy v1 and the holiday change) by the examiner, never copied into a product repository or a builder prompt. Each decision case gives facts and the expected plan; each reader case gives customer text and the facts that must be read from it.",
+ "about": "Holdout checks for the refund desk, written by the coding agent that also wrote the template (not an independent examiner; see CLAIMS.md).",
  "policy_v1": {
   "version": "1.0.0",
   "refund_window_days": 30,

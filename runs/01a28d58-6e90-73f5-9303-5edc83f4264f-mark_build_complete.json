@@ -1,0 +1,15 @@
+{
+ "release": {
+  "version": "1.0.0",
+  "product_id": "larkspur-pantry-generic-desk",
+  "commit_sha": "914ecfc883da5e88169ba06c12848828b3516afc",
+  "notes": "safe_triage built by delivery-harness; gate passed; policy 1.0.0"
+ },
+ "result": {
+  "order_id": "larkspur-order-1",
+  "product_id": "larkspur-pantry-generic-desk",
+  "version": "1.0.0",
+  "seq": 131,
+  "repeat": false
+ }
+}

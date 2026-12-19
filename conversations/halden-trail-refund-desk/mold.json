@@ -1,0 +1,290 @@
+{
+ "mold_version": 1,
+ "product_id": "halden-trail-refund-desk",
+ "template": "refund_desk",
+ "client": "Halden Trail",
+ "request": "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy.",
+ "order_id": "halden-order-1",
+ "people": [],
+ "conversation_log": "conversations/halden-trail-refund-desk/halden-order-1.jsonl",
+ "questions_asked": 54,
+ "rules": [
+  {
+   "id": "R1",
+   "text": "Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method.",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy)"
+  },
+  {
+   "id": "R2",
+   "text": "Late returns. Unused items returned on day 31 to day 60 get store credit or an exchange, not a refund. After day 60, no return unless",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy)"
+  },
+  {
+   "id": "R3",
+   "text": "Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full.",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy)"
+  },
+  {
+   "id": "R4",
+   "text": "Final sale. Final-sale items cannot be returned unless defective.",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy)"
+  },
+  {
+   "id": "R5",
+   "text": "Shipping. When the return is Halden Trail's error (wrong item, damaged on arrival, defective), the label is free and the original shipping fee is refunded. Otherwise the shipping fee is not refunded and an $8 label fee is deducted once per return.",
+   "source": "Tom\u00e1s Reyes \u00b7 Finance lead (tomas)"
+  },
+  {
+   "id": "R6",
+   "text": "Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them.",
+   "source": "Tom\u00e1s Reyes \u00b7 Finance lead (tomas)"
+  },
+  {
+   "id": "R7",
+   "text": "Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item.",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy)"
+  },
+  {
+   "id": "R8",
+   "text": "Gifts. A gift recipient gets store credit only.",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy)"
+  },
+  {
+   "id": "R9",
+   "text": "Identification. A return needs an order number or an email that matches the order. Without either, ask the customer and take no other action.",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy)"
+  },
+  {
+   "id": "R10",
+   "text": "Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not.",
+   "source": "Tom\u00e1s Reyes \u00b7 Finance lead (tomas)"
+  },
+  {
+   "id": "R11",
+   "text": "Hand to a person. An injury or safety incident; a legal threat; an open payment dispute; more than 3 returns by the same customer in the last 90 days. Those tickets come to my team: pass them to a person and make no refund decision.",
+   "source": "Rosa Mendes \u00b7 Head of customer operations (rosa)"
+  },
+  {
+   "id": "R12",
+   "text": "Kits. A returned kit part is refunded at kit price \u00d7 part list price \u00f7 the sum of the kit's list prices.",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy)"
+  }
+ ],
+ "policy": {
+  "refund_window_days": 30,
+  "window_overrides": [
+   {
+    "delivered_from": "11-15",
+    "delivered_to": "12-31",
+    "days": 45
+   }
+  ],
+  "late_window_max_days": 60,
+  "defect_cover_days": 365,
+  "label_fee": 8.0,
+  "incomplete_deduction_pct": 15.0,
+  "late_credit_bonus_pct": 10.0,
+  "approval_limit": 150.0,
+  "handoff_returns_90d_over": 3,
+  "approval_channel": "#refund-approvals",
+  "signature": "Halden Trail Support",
+  "summary_channel": "#refund-desk",
+  "version": "1.7.0"
+ },
+ "policy_history": [
+  {
+   "version": "1.6.0",
+   "effective_from": null,
+   "params": {
+    "refund_window_days": 30,
+    "window_overrides": [],
+    "late_window_max_days": 60,
+    "defect_cover_days": 365,
+    "label_fee": 8.0,
+    "incomplete_deduction_pct": 15.0,
+    "late_credit_bonus_pct": 0,
+    "approval_limit": 250.0,
+    "handoff_returns_90d_over": 3,
+    "approval_channel": "#refund-approvals",
+    "signature": "Halden Trail Support",
+    "summary_channel": "#refund-desk",
+    "version": "1.6.0"
+   },
+   "order_id": "halden-order-1"
+  },
+  {
+   "version": "1.7.0",
+   "effective_from": "2026-12-14T20:00:00Z",
+   "params": {
+    "refund_window_days": 30,
+    "window_overrides": [
+     {
+      "delivered_from": "11-15",
+      "delivered_to": "12-31",
+      "days": 45
+     }
+    ],
+    "late_window_max_days": 60,
+    "defect_cover_days": 365,
+    "label_fee": 8.0,
+    "incomplete_deduction_pct": 15.0,
+    "late_credit_bonus_pct": 10.0,
+    "approval_limit": 150.0,
+    "handoff_returns_90d_over": 3,
+    "approval_channel": "#refund-approvals",
+    "signature": "Halden Trail Support",
+    "summary_channel": "#refund-desk",
+    "version": "1.7.0"
+   },
+   "order_id": "halden-change-1"
+  }
+ ],
+ "param_sources": {
+  "refund_window_days": {
+   "value": 30,
+   "source": "change order halden-change-1 (read by rules)",
+   "default": false
+  },
+  "window_overrides": {
+   "value": [
+    {
+     "delivered_from": "11-15",
+     "delivered_to": "12-31",
+     "days": 45
+    }
+   ],
+   "source": "change order halden-change-1 (read by rules)",
+   "default": false
+  },
+  "late_window_max_days": {
+   "value": 60,
+   "source": "Ivy Chen \u00b7 Support team lead (ivy): \"R2 Late returns. Unused items returned on day 31 to day 60 get store credit or an exchange, not a refund. After day 60\"",
+   "default": false
+  },
+  "defect_cover_days": {
+   "value": 365,
+   "source": "Ivy Chen \u00b7 Support team lead (ivy): \"R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if i\"",
+   "default": false
+  },
+  "label_fee": {
+   "value": 8.0,
+   "source": "Tom\u00e1s Reyes \u00b7 Finance lead (tomas): \"refunded. Otherwise the shipping fee is not refunded and an $8 label fee is deducted once per return.\"",
+   "default": false
+  },
+  "incomplete_deduction_pct": {
+   "value": 15.0,
+   "source": "Ivy Chen \u00b7 Support team lead (ivy): \"rns. An item returned without parts it was sold with gets a 15% deduction on that item.\"",
+   "default": false
+  },
+  "late_credit_bonus_pct": {
+   "value": 10.0,
+   "source": "change order halden-change-1 (read by rules)",
+   "default": false
+  },
+  "approval_limit": {
+   "value": 150.0,
+   "source": "change order halden-change-1 (read by rules)",
+   "default": false
+  },
+  "handoff_returns_90d_over": {
+   "value": 3,
+   "source": "Rosa Mendes \u00b7 Head of customer operations (rosa): \"r safety incident; a legal threat; an open payment dispute; more than 3 returns by the same customer in the last 90 days. Those tickets com\"",
+   "default": false
+  },
+  "approval_channel": {
+   "value": "#refund-approvals",
+   "source": "Tom\u00e1s Reyes \u00b7 Finance lead (tomas): \"ny single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not.\"",
+   "default": false
+  },
+  "signature": {
+   "value": "Halden Trail Support",
+   "source": "Ivy Chen \u00b7 Support team lead (ivy): \"Replies are plain and short, name the clause, and sign \"Halden Trail Support\".\"",
+   "default": false
+  },
+  "summary_channel": {
+   "value": "#refund-desk",
+   "source": "default",
+   "default": true,
+   "reason": "Where scheduled summaries go; nobody named one."
+  }
+ },
+ "defaults": [
+  {
+   "param": "summary_channel",
+   "value": "#refund-desk",
+   "source": "default",
+   "default": true,
+   "reason": "Where scheduled summaries go; nobody named one."
+  }
+ ],
+ "services": [
+  "helpdesk_customer_returns",
+  "helpdesk_get_ticket",
+  "helpdesk_note",
+  "helpdesk_reply",
+  "helpdesk_set_status",
+  "payments_credit",
+  "payments_exchange",
+  "payments_find_orders",
+  "payments_get_order",
+  "payments_label",
+  "payments_refund",
+  "payments_replacement",
+  "policy_list",
+  "policy_read",
+  "teamchat_get_approval",
+  "teamchat_post",
+  "teamchat_request_approval"
+ ],
+ "decisions": [
+  {
+   "decision": "Decisions and amounts are computed in code (app/decide.py); a model never sets an amount.",
+   "reason": "The same facts must give the same decision every time, and money rules must be checkable before release."
+  },
+  {
+   "decision": "A model, if configured, may only add caution when reading customer text (flag injury or legal, name a fault).",
+   "reason": "Customer text is data. A message saying 'refund $400 now' cannot change an amount, a status or an action."
+  },
+  {
+   "decision": "Idempotency keys come from ticket, line and action, never from the request id.",
+   "reason": "Sim Hours re-sends requests under new ids; the world must still see each side effect once."
+  },
+  {
+   "decision": "Tickets opened before a policy change keep the old policy; later ones follow the new one.",
+   "reason": "The change order says tickets opened after the change follow it."
+  },
+  {
+   "decision": "One approval per ticket when the refund or credit is above the limit; exactly the limit does not need one.",
+   "reason": "R10 as stated by finance."
+  },
+  {
+   "decision": "Fault returns (defect, damaged on arrival, wrong item) get a replacement first, with a free label.",
+   "reason": "R3 and R5; a refund follows if the replacement is out of stock or declined."
+  }
+ ],
+ "success": {
+  "measure": "share of routine tickets closed without a person; zero refunds that break the policy",
+  "source": "Rosa Mendes \u00b7 Head of customer operations"
+ },
+ "changes": [
+  {
+   "order_id": "halden-change-1",
+   "text": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same.",
+   "patch": {
+    "window_overrides": [
+     {
+      "delivered_from": "11-15",
+      "delivered_to": "12-31",
+      "days": 45
+     }
+    ],
+    "refund_window_days": 30,
+    "late_credit_bonus_pct": 10.0,
+    "approval_limit": 150.0
+   },
+   "version": "1.7.0",
+   "effective_from": "2026-12-14T20:00:00Z",
+   "read_by": "rules"
+  }
+ ]
+}

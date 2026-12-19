@@ -8,14 +8,28 @@ Model cost is the ledger's estimate from token counts and the price table in `fa
 | Product | Stage | Runs | Total s | Mean s | Tokens in | Tokens out | Cost USD |
 |---|---|---|---|---|---|---|---|
 | check-client-name-generic-desk | discover | 2 | 0.00 | 0.00 | 0 | 0 | 0.0000 |
+| contract-check-shop-refund-desk | analyse | 2 | 0.05 | 0.02 | 0 | 0 | 0.0000 |
+| contract-check-shop-refund-desk | analyse-change | 2 | 28.81 | 14.41 | 475 | 1074 | 0.0053 |
+| contract-check-shop-refund-desk | deploy | 4 | 1.26 | 0.32 | 0 | 0 | 0.0000 |
+| contract-check-shop-refund-desk | discover | 4 | 743.77 | 185.94 | 9941 | 5204 | 0.0125 |
+| contract-check-shop-refund-desk | evaluate | 4 | 0.69 | 0.17 | 0 | 0 | 0.0000 |
+| contract-check-shop-refund-desk | implement | 4 | 0.08 | 0.02 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | analyse | 4 | 0.11 | 0.03 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | analyse-change | 4 | 0.01 | 0.00 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | deploy | 11 | 6.41 | 0.58 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | discover | 5 | 857.85 | 171.57 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | evaluate | 11 | 2.45 | 0.22 | 0 | 0 | 0.0000 |
 | halden-trail-refund-desk | implement | 11 | 0.26 | 0.02 | 0 | 0 | 0.0000 |
+| larkspur-pantry-generic-desk | adjudicate | 11 | 183.91 | 16.72 | 136316 | 3683 | 0.1299 |
+| larkspur-pantry-generic-desk | analyse | 3 | 77.79 | 25.93 | 21308 | 13258 | 0.1194 |
+| larkspur-pantry-generic-desk | analyse-change | 3 | 24.09 | 8.03 | 4593 | 5203 | 0.0085 |
+| larkspur-pantry-generic-desk | deploy | 4 | 1.48 | 0.37 | 0 | 0 | 0.0000 |
+| larkspur-pantry-generic-desk | discover | 3 | 860.67 | 286.89 | 25107 | 7827 | 0.0798 |
+| larkspur-pantry-generic-desk | evaluate | 19 | 2.96 | 0.16 | 0 | 0 | 0.0000 |
+| larkspur-pantry-generic-desk | examine | 4 | 167.00 | 41.75 | 24862 | 19802 | 0.1376 |
+| larkspur-pantry-generic-desk | implement | 19 | 0.54 | 0.03 | 276265 | 122471 | 0.7664 |
 
-Total over 48 stage runs: 867.09 s, $0.0000.
+Total over 134 stage runs: 2960.20 s, $1.2594.
 
 ## Per release and per accepted change
 
@@ -32,6 +46,13 @@ Total over 48 stage runs: 867.09 s, $0.0000.
 | halden-trail-refund-desk | 1.5.0 | halden-change-1 (change) | 4 | 0.89 | 0.0000 |
 | halden-trail-refund-desk | 1.6.0 | halden-order-1 (new) | 5 | 346.15 | 0.0000 |
 | halden-trail-refund-desk | 1.7.0 | halden-change-1 (change) | 4 | 0.88 | 0.0000 |
+| contract-check-shop-refund-desk | 1.0.0 | check-order-1 (new) | 5 | 72.31 | 0.0125 |
+| contract-check-shop-refund-desk | 1.1.0 | check-change-1 (change) | 4 | 6.29 | 0.0053 |
+| larkspur-pantry-generic-desk | 1.0.0 | larkspur-order-1 (new) | 6 | 101.64 | 0.0974 |
+| larkspur-pantry-generic-desk | 1.1.0 | larkspur-order-1 (new) | 19 | 376.28 | 1.0397 |
+| contract-check-shop-refund-desk | 1.2.0 | check-order-1 (new) | 5 | 520.24 | 0.0000 |
+| larkspur-pantry-generic-desk | 1.2.0 | larkspur-order-1 (new) | 18 | 713.98 | 0.0485 |
+| larkspur-pantry-generic-desk | 1.3.0 | larkspur-change-1 (change) | 19 | 118.32 | 0.0504 |
 
 ## Per delivery
 
@@ -40,7 +61,12 @@ Total over 48 stage runs: 867.09 s, $0.0000.
 | 01a27d28-fdbc-71ef-afef-81eee2dbb93b | 16 | 13 | 3 | 0 | 2974 | 5217 | 5311 | 1.0.1: 5, 1.1.0: 1, 1.1.1: 2, 1.1.2: 8 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 | 01a27f1c-9db5-7635-bf9a-11304ed3ab0d | 47 | 40 | 7 | 0 | 11235 | 21754 | 27452 | 1.2.0: 24, 1.3.0: 23 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 | 01a27fa2-bf10-70dc-9ec9-70d483885f24 | 45 | 37 | 7 | 1 | 35387 | 59145 | 62471 | 1.4.0: 24, 1.5.0: 21 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
-| 01a27fce-48e2-768e-82f3-738613e5e83b | 47 | 35 | 12 | 0 | 17413 | 39163 | 39764 | 1.6.0: 24, 1.7.0: 23 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
+| 01a27fce-48e2-768e-82f3-738613e5e83b | 48 | 35 | 12 | 1 | 17336 | 39163 | 39764 | 1.6.0: 24, 1.7.0: 24 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
+| 01a28d45-9ff5-757a-a046-c712955850e5 | 3 | 2 | 1 | 0 | 3754 | 3754 | 5086 | 1.0.0: 2, 1.1.0: 1 | 0.00594 (build cost spread over deliveries; the app itself calls no model) |
+| 01a28d58-6e90-73f5-9303-5edc83f4264f | 227 | 198 | 29 | 0 | 2092 | 38427 | 39776 | 1.0.0: 227 | 0.00045 (build cost spread over deliveries; the app itself calls no model) |
+| 01a28de3-46f5-72ac-a8f3-a41182b02a6e | 256 | 21 | 235 | 0 | 29789 | 39206 | 39770 | 1.1.0: 256 | 0.00406 (build cost spread over deliveries; the app itself calls no model) |
+| 01a28eac-109c-768e-a978-74614ebdcbcb | 3 | 3 | 0 | 0 | 2055 | 2055 | 7879 | 1.2.0: 3 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
+| 01a28ed7-3b57-74ed-bbaf-554a316e021f | 311 | 22 | 289 | 0 | 33880 | 39791 | 39815 | 1.2.0: 170, 1.3.0: 141 | 0.00032 (build cost spread over deliveries; the app itself calls no model) |
 | check-run_id | 1 | 0 | 0 | 1 | 0 | 0 | 0 | None: 1 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 | no-run | 18 | 18 | 0 | 0 | 3603 | 4193 | 5030 | 1.0.0: 18 | 0.00000 (build cost spread over deliveries; the app itself calls no model) |
 
@@ -57,6 +83,29 @@ Total over 48 stage runs: 867.09 s, $0.0000.
 - halden-trail-refund-desk 1.5.0 `ba6da70db0`: pass 41/41 checks, money cases run k=3 times (2026-12-16T16:25:00Z)
 - halden-trail-refund-desk 1.6.0 `010d935204`: pass 41/41 checks, money cases run k=3 times (2026-12-16T17:08:22Z)
 - halden-trail-refund-desk 1.7.0 `efc0b09d57`: pass 41/41 checks, money cases run k=3 times (2026-12-16T17:13:07Z)
+- contract-check-shop-refund-desk 1.0.0 `28fe57c35d`: pass 41/41 checks, money cases run k=3 times (2026-12-19T07:51:47Z)
+- contract-check-shop-refund-desk 1.1.0 `3432e25ad2`: pass 41/41 checks, money cases run k=3 times (2026-12-19T07:54:19Z)
+- larkspur-pantry-generic-desk 1.0.0 `914ecfc883`: pass 0/0 checks, money cases run k=0 times (2026-12-19T08:22:39Z)
+- larkspur-pantry-generic-desk 1.1.0 `9fca3a17fc`: FAIL None/None checks, money cases run k=None times (2026-12-19T08:41:43Z)
+- larkspur-pantry-generic-desk 1.1.0 `8f3bbf3a02`: FAIL 6/20 checks, money cases run k=3 times (2026-12-19T10:47:02Z)
+- larkspur-pantry-generic-desk 1.1.0 `15b31b8766`: FAIL 9/20 checks, money cases run k=3 times (2026-12-19T10:47:48Z)
+- larkspur-pantry-generic-desk 1.1.0 `9913355859`: FAIL 16/20 checks, money cases run k=3 times (2026-12-19T10:49:44Z)
+- larkspur-pantry-generic-desk 1.1.0 `025c7a7352`: FAIL 17/20 checks, money cases run k=3 times (2026-12-19T10:49:58Z)
+- larkspur-pantry-generic-desk 1.1.0 `e0abe5a908`: FAIL 14/20 checks, money cases run k=3 times (2026-12-19T10:52:12Z)
+- larkspur-pantry-generic-desk 1.1.0 `7edbe8479f`: pass 0/0 checks, money cases run k=0 times (2026-12-19T10:52:31Z)
+- contract-check-shop-refund-desk 1.2.0 `a0455e2f28`: pass 41/41 checks, money cases run k=3 times (2026-12-19T14:28:12Z)
+- contract-check-shop-refund-desk 1.3.0 `06ea2053b7`: pass 41/41 checks, money cases run k=3 times (2026-12-19T14:28:49Z)
+- larkspur-pantry-generic-desk 1.2.0 `2b38e135e5`: FAIL 10/16 checks, money cases run k=3 times (2026-12-19T15:17:40Z)
+- larkspur-pantry-generic-desk 1.2.0 `2913b02f29`: FAIL 11/16 checks, money cases run k=3 times (2026-12-19T15:18:27Z)
+- larkspur-pantry-generic-desk 1.2.0 `c48ad7751c`: FAIL 12/16 checks, money cases run k=3 times (2026-12-19T15:19:08Z)
+- larkspur-pantry-generic-desk 1.2.0 `55c26939ed`: FAIL 11/16 checks, money cases run k=3 times (2026-12-19T15:19:48Z)
+- larkspur-pantry-generic-desk 1.2.0 `0dcf428a06`: pass 0/0 checks, money cases run k=0 times (2026-12-19T15:20:04Z)
+- larkspur-pantry-generic-desk 1.3.0 `374e032e93`: FAIL 12/17 checks, money cases run k=3 times (2026-12-19T15:38:33Z)
+- larkspur-pantry-generic-desk 1.3.0 `5caf180016`: FAIL 13/17 checks, money cases run k=3 times (2026-12-19T15:38:48Z)
+- larkspur-pantry-generic-desk 1.3.0 `7cb72630b8`: FAIL 13/17 checks, money cases run k=3 times (2026-12-19T15:40:20Z)
+- larkspur-pantry-generic-desk 1.3.0 `0c48f2dd46`: FAIL 13/17 checks, money cases run k=3 times (2026-12-19T15:40:58Z)
+- larkspur-pantry-generic-desk 1.3.0 `a90c851f17`: FAIL 13/17 checks, money cases run k=3 times (2026-12-19T15:41:39Z)
+- larkspur-pantry-generic-desk 1.3.0 `4b96af9347`: pass 0/0 checks, money cases run k=0 times (2026-12-19T15:41:49Z)
 - Mutation test of halden-trail-refund-desk 1.0.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.1.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.2.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
@@ -65,9 +114,28 @@ Total over 48 stage runs: 867.09 s, $0.0000.
 - Mutation test of halden-trail-refund-desk 1.5.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.6.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
 - Mutation test of halden-trail-refund-desk 1.7.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of contract-check-shop-refund-desk 1.0.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of contract-check-shop-refund-desk 1.1.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of larkspur-pantry-generic-desk 1.0.0: 0 of 0 planted bugs caught. 
+- Mutation test of larkspur-pantry-generic-desk 1.1.0: 0 of 0 planted bugs caught. 
+- Mutation test of contract-check-shop-refund-desk 1.2.0: 16 of 16 planted bugs caught. R10 exactly-limit: caught by B-limit-exact, C-limit-150; R5 label fee dropped: caught by E1, E2, E3; R1 day-30 boundary: caught by B-day30; R2 60-day limit: caught by B-day61; R8 gifts: caught by E7, C-gift-late-bonus; R4 final sale: caught by E5; R6 cap: caught by B-cap; R12 kit price: caught by E9; R11 returns count: caught by E10; R9 identification: caught by E6; R5 shipping refund on fault: caught by E4, E4b; change: late credit bonus: caught by C-E3, C-nonholiday-day40, C-gift-late-bonus; change: holiday window: caught by C-holiday-day40; R7 incomplete: caught by B-incomplete; R11 injury reading: caught by R-E8; injection flag: caught by R-inject
+- Mutation test of larkspur-pantry-generic-desk 1.2.0: 0 of 0 planted bugs caught. 
+- Mutation test of larkspur-pantry-generic-desk 1.3.0: 0 of 0 planted bugs caught. 
 
 ## Routing changes
 
 Each change of which harness or model runs a stage, with its reason and its measured effect. Effects are measured from the ledger rows named.
 
-_No routing changes recorded yet._
+Three things were routed: **build** (questions, mold, code, change) and **check** (holdout cases, judge). Run figures
+are sums over `ledger/ledger.jsonl` rows for that Sim Hours run. Offline figures are from `evidence/`.
+
+| # | Change (UTC, 19 Dec) | Reason | Measured effect |
+|---|---|---|---|
+| 1 | Gemini (used before Friday) → build `claude-sonnet-5.5`, check `gpt-5.6-terra` (about 07:30) | A test call to the Gemini checker timed out and one returned 503; a paid OpenRouter key became available | Run `01a28d58`: $0.1031; the mold reply hit the 6,000-token limit and was cut off (`JSONDecodeError`), so no checks were written and a fallback was released. Score 47. Fix: larger limits, reasoning capped |
+| 2 | Same models, fixed limits (run `01a28de3`, 10:40) | Effect of the fix | Build passed 17/20 at best; $1.0397, of which $0.7132 code and $0.1091 judge. The change order failed with `402 Payment Required`: the key's $3 limit was nearly spent |
+| 3 | → build `z-ai/glm-5.3:free`, check `nemotron-3-ultra:free` (offline only) | No credit for the paid models | GLM: 17/22 checks, no crashes on 15 recorded tickets (`evidence/offline-build-glm.log`). Gemini tried alongside: 5/11 (`offline-build-gemini.log`). Before the live run GLM answered `429`, and Nemotron wrote code with a syntax error (`offline-build-nemotron.log`). Never used in a scored run |
+| 4 | → build `claude-haiku-5.5` with reasoning off, check `gpt-5.6-luna` (15:00) | Cheapest paid model that fits the remaining credit; with reasoning on it used all 32,000 output tokens and returned no code | Run `01a28ed7`: $0.0989 (about a tenth of change 2), build 12/16 at best, change 13/17 at best. Score 77 |
+
+`claude-haiku-5.5` returned invalid JSON for the mold once in testing; the harness now asks for a JSON object and
+retries. Fallbacks after 402/429/5xx are listed in `factory/llm.py` and `HARNESS_MODEL_FALLBACKS`.
+

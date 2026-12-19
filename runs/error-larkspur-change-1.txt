@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "/home/zero/Videos/TRP/week-2/harness/factory/orders.py", line 151, in _guard
+    await coro
+  File "/home/zero/Videos/TRP/week-2/harness/factory/orders.py", line 550, in run_change
+    m2, sha = await self.change_generic(o, product_id, repo, m, issue, version)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/zero/Videos/TRP/week-2/harness/factory/orders.py", line 493, in change_generic
+    new = await builder.change_mold(m, o.get("request_text", ""), o.get("virtual_now"), u)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/zero/Videos/TRP/week-2/harness/factory/builder.py", line 242, in change_mold
+    "changed in one line. JSON only.")
+                            ^^^^^^^^^^
+  File "/home/zero/Videos/TRP/week-2/harness/factory/llm.py", line 141, in chat
+    r.raise_for_status()
+  File "/home/zero/Videos/TRP/week-2/harness/.venv/lib/python3.12/site-packages/httpx/_models.py", line 829, in raise_for_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx.HTTPStatusError: Client error '402 Payment Required' for url 'https://openrouter.ai/api/v1/chat/completions'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/402

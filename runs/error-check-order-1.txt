@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/home/zero/Videos/TRP/week-2/harness/factory/orders.py", line 177, in _guard
+    await coro
+  File "/home/zero/Videos/TRP/week-2/harness/factory/orders.py", line 217, in run_new
+    view = await world.call("view", {})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/zero/Videos/TRP/week-2/harness/templates/appkit/mcp_client.py", line 149, in call
+    raise ToolError(name, str(msg), parsed)
+appkit.mcp_client.ToolError: view: {"code": "internal", "message": "the call failed; try again or ask an operator"}

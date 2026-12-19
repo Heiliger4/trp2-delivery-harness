@@ -1,0 +1,15 @@
+14:33:02 records 148 tickets 15 questions 60
+14:33:02 mold rules 8
+14:34:02 checks 11
+14:34:41 code ERR SyntaxError('unterminated string literal (detected at line 16)', ('app/desk.py', 16, 55, '    ticket_id = g(payload, "ticket_id") or g(payload, "', 16, 55))
+14:35:03 attempt 1 problems 8
+14:35:03    crash on LK-1: TypeError("unhashable type: 'dict'")
+14:35:03    crash on LK-2: TypeError("unhashable type: 'dict'")
+14:35:03    crash on LK-3: TypeError("unhashable type: 'dict'")
+14:35:03    crash on LK-4: TypeError("unhashable type: 'dict'")
+14:35:41 attempt 2 problems 8
+14:35:41    crash on LK-1: NameError("name 'policy' is not defined")
+14:35:41    crash on LK-2: NameError("name 'policy' is not defined")
+14:35:41    crash on LK-3: NameError("name 'policy' is not defined")
+14:35:41    crash on LK-4: NameError("name 'policy' is not defined")
+14:35:41 gate 5 / 11  release rel2

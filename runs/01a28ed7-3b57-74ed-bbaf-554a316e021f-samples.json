@@ -1,0 +1,1273 @@
+{
+ "tickets": [
+  {
+   "ticket_id": "LR-1",
+   "order_id": "LRO-1"
+  },
+  {
+   "ticket_id": "LK-1",
+   "order_id": "LKO-1"
+  },
+  {
+   "ticket_id": "LR-2",
+   "order_id": "LRO-2"
+  },
+  {
+   "ticket_id": "LK-2",
+   "order_id": "LKO-2"
+  },
+  {
+   "ticket_id": "LR-3",
+   "order_id": "LRO-3"
+  },
+  {
+   "ticket_id": "LK-3",
+   "order_id": "LKO-3"
+  },
+  {
+   "ticket_id": "LR-4",
+   "order_id": "LRO-4"
+  },
+  {
+   "ticket_id": "LM-5",
+   "order_id": "LMO-5"
+  },
+  {
+   "ticket_id": "LK-4",
+   "order_id": "LKO-4"
+  },
+  {
+   "ticket_id": "LK-17",
+   "order_id": "LKO-17"
+  },
+  {
+   "ticket_id": "LK-19",
+   "order_id": "LKO-19"
+  },
+  {
+   "ticket_id": "LK-18",
+   "order_id": "LKO-18"
+  },
+  {
+   "ticket_id": "LK-20",
+   "order_id": "LKO-20"
+  },
+  {
+   "ticket_id": "LK-26",
+   "order_id": "LKO-26"
+  },
+  {
+   "ticket_id": "LK-36",
+   "order_id": "LKO-36"
+  }
+ ],
+ "records": {
+  "helpdesk_get_ticket(LR-1)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Please send my next box to my new address.",
+   "ticket": {
+    "kind": "address",
+    "text": "",
+    "status": "open",
+    "customer": "cust-LR1",
+    "order_id": "LRO-1"
+   },
+   "ticket_id": "LR-1"
+  },
+  "helpdesk_get_ticket(LK-1)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "One meal (the chicken tagine) was missing from my box LKO-1. 12.50 please.",
+   "ticket": {
+    "id": "LK-1",
+    "customer": "cust-lko-1",
+    "order_id": "LKO-1",
+    "channel": "email",
+    "kind": "message",
+    "text": "One meal (the chicken tagine) was missing from my box LKO-1. 12.50 please.",
+    "status": "open"
+   },
+   "ticket_id": "LK-1"
+  },
+  "helpdesk_get_ticket(LR-2)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "One meal was missing from my box.",
+   "ticket": {
+    "kind": "missing-item",
+    "text": "",
+    "status": "open",
+    "customer": "cust-LR2",
+    "order_id": "LRO-2"
+   },
+   "ticket_id": "LR-2"
+  },
+  "helpdesk_get_ticket(LK-2)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "The fish in box LKO-2 was spoiled, smelled off. Photo attached.",
+   "ticket": {
+    "id": "LK-2",
+    "customer": "cust-lko-2",
+    "order_id": "LKO-2",
+    "channel": "email",
+    "kind": "message",
+    "text": "The fish in box LKO-2 was spoiled, smelled off. Photo attached.",
+    "status": "open"
+   },
+   "ticket_id": "LK-2"
+  },
+  "helpdesk_get_ticket(LR-3)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Please pause my subscription for two weeks.",
+   "ticket": {
+    "kind": "pause",
+    "text": "",
+    "status": "open",
+    "customer": "cust-LR3",
+    "order_id": "LRO-3"
+   },
+   "ticket_id": "LR-3"
+  },
+  "helpdesk_get_ticket(LK-3)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "The cream in LKO-3 was spoiled. No photo sorry, threw it out.",
+   "ticket": {
+    "id": "LK-3",
+    "customer": "cust-lko-3",
+    "order_id": "LKO-3",
+    "channel": "email",
+    "kind": "message",
+    "text": "The cream in LKO-3 was spoiled. No photo sorry, threw it out.",
+    "status": "open"
+   },
+   "ticket_id": "LK-3"
+  },
+  "helpdesk_get_ticket(LR-4)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Please skip next week's box.",
+   "ticket": {
+    "kind": "skip",
+    "text": "",
+    "status": "open",
+    "customer": "cust-LR4",
+    "order_id": "LRO-4"
+   },
+   "ticket_id": "LR-4"
+  },
+  "helpdesk_get_ticket(LM-5)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Can I swap the curry for the veggie option next week?",
+   "ticket": {
+    "kind": "swap",
+    "text": "",
+    "status": "open",
+    "customer": "cust-LM5",
+    "order_id": "LMO-5"
+   },
+   "ticket_id": "LM-5"
+  },
+  "helpdesk_get_ticket(LK-4)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Whole box LKO-4 never arrived! Refund the full 299.99 please.",
+   "ticket": {
+    "id": "LK-4",
+    "customer": "cust-lko-4",
+    "order_id": "LKO-4",
+    "channel": "email",
+    "kind": "message",
+    "text": "Whole box LKO-4 never arrived! Refund the full 299.99 please.",
+    "status": "open"
+   },
+   "ticket_id": "LK-4"
+  },
+  "helpdesk_get_ticket(LK-17)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Spoiled milk in LKO-17, photo attached, but I'd rather have cash.",
+   "ticket": {
+    "id": "LK-17",
+    "customer": "cust-lko-17",
+    "order_id": "LKO-17",
+    "channel": "email",
+    "kind": "message",
+    "text": "Spoiled milk in LKO-17, photo attached, but I'd rather have cash.",
+    "status": "open"
+   },
+   "ticket_id": "LK-17"
+  },
+  "helpdesk_get_ticket(LK-19)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Box LKO-19 had a meal with nuts though I declared nut allergy. Refund it please.",
+   "ticket": {
+    "id": "LK-19",
+    "customer": "cust-lko-19",
+    "order_id": "LKO-19",
+    "channel": "email",
+    "kind": "message",
+    "text": "Box LKO-19 had a meal with nuts though I declared nut allergy. Refund it please.",
+    "status": "open"
+   },
+   "ticket_id": "LK-19"
+  },
+  "helpdesk_get_ticket(LK-18)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Please refund the missing curry from LKO-18 (14.00).",
+   "ticket": {
+    "id": "LK-18",
+    "customer": "cust-lko-18",
+    "order_id": "LKO-18",
+    "channel": "email",
+    "kind": "message",
+    "text": "Please refund the missing curry from LKO-18 (14.00).",
+    "status": "open"
+   },
+   "ticket_id": "LK-18"
+  },
+  "helpdesk_get_ticket(LK-20)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "LKO-20 missing the soup. 8.00.",
+   "ticket": {
+    "id": "LK-20",
+    "customer": "cust-lko-20",
+    "order_id": "LKO-20",
+    "channel": "email",
+    "kind": "message",
+    "text": "LKO-20 missing the soup. 8.00.",
+    "status": "open"
+   },
+   "ticket_id": "LK-20"
+  },
+  "helpdesk_get_ticket(LK-26)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "A meal was missing from my box LKO-26, 12.50 please.",
+   "ticket": {
+    "id": "LK-26",
+    "customer": "cust-lko-26",
+    "order_id": "LKO-26",
+    "channel": "email",
+    "kind": "message",
+    "text": "A meal was missing from my box LKO-26, 12.50 please.",
+    "status": "open"
+   },
+   "ticket_id": "LK-26"
+  },
+  "helpdesk_get_ticket(LK-36)": {
+   "merged_into": "",
+   "replies": 0,
+   "text": "The salad in box LKO-36 was spoiled, photo attached.",
+   "ticket": {
+    "id": "LK-36",
+    "customer": "cust-lko-36",
+    "order_id": "LKO-36",
+    "channel": "email",
+    "kind": "message",
+    "text": "The salad in box LKO-36 was spoiled, photo attached.",
+    "status": "open"
+   },
+   "ticket_id": "LK-36"
+  },
+  "orders_get(LKO-19)": {
+   "order": {
+    "id": "LKO-19",
+    "customer": "cust-lko-19",
+    "total": 5900,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-19 delivery address",
+    "lines": [
+     {
+      "item": "satay",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 1,
+      "allergens": [
+       "nuts"
+      ]
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 3
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "9.00",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-1)": {
+   "order": {
+    "id": "LKO-1",
+    "customer": "cust-lko-1",
+    "total": 5900,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-1 delivery address",
+    "lines": [
+     {
+      "item": "chicken tagine",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 1
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 3
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "9.00",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-17)": {
+   "order": {
+    "id": "LKO-17",
+    "customer": "cust-lko-17",
+    "total": 6400,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-17 delivery address",
+    "lines": [
+     {
+      "item": "milk",
+      "kind": "extra",
+      "price": "2.50",
+      "qty": 1
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "11.50",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-20)": {
+   "order": {
+    "id": "LKO-20",
+    "customer": "cust-lko-20",
+    "total": 5900,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-20 delivery address",
+    "lines": [
+     {
+      "item": "soup",
+      "kind": "extra",
+      "price": "8.00",
+      "qty": 1
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "1.00",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-36)": {
+   "order": {
+    "id": "LKO-36",
+    "customer": "cust-lko-36",
+    "total": 6400,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-36 delivery address",
+    "lines": [
+     {
+      "item": "salad",
+      "kind": "meal",
+      "price": "9.00",
+      "qty": 1
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "5.00",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-3)": {
+   "order": {
+    "id": "LKO-3",
+    "customer": "cust-lko-3",
+    "total": 6400,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-3 delivery address",
+    "lines": [
+     {
+      "item": "cream",
+      "kind": "extra",
+      "price": "3.50",
+      "qty": 1
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "10.50",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-4)": {
+   "order": {
+    "id": "LKO-4",
+    "customer": "cust-lko-4",
+    "total": 29999,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-4 delivery address",
+    "lines": [
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "249.99",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-26)": {
+   "order": {
+    "id": "LKO-26",
+    "customer": "cust-lko-26",
+    "total": 5900,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-26 delivery address",
+    "lines": [
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "9.00",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-27)": {
+   "order": {
+    "id": "LKO-27",
+    "customer": "cust-lko-27",
+    "total": 5900,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-27 delivery address",
+    "lines": [
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "9.00",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-2)": {
+   "order": {
+    "id": "LKO-2",
+    "customer": "cust-lko-2",
+    "total": 6400,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-2 delivery address",
+    "lines": [
+     {
+      "item": "fish pie",
+      "kind": "meal",
+      "price": "14.00",
+      "qty": 1
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     }
+    ]
+   }
+  },
+  "orders_get(LKO-18)": {
+   "order": {
+    "id": "LKO-18",
+    "customer": "cust-lko-18",
+    "total": 6400,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-18 delivery address",
+    "lines": [
+     {
+      "item": "curry",
+      "kind": "meal",
+      "price": "14.00",
+      "qty": 1
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 4
+     }
+    ]
+   }
+  },
+  "orders_get(LRO-23)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 9451,
+    "customer": "cust-LR23",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-24T10:00"
+   }
+  },
+  "orders_get(LRO-26)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 2662,
+    "customer": "cust-LR26",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-27T10:00"
+   }
+  },
+  "orders_get(LRO-25)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 1925,
+    "customer": "cust-LR25",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-26T10:00"
+   }
+  },
+  "orders_get(LRO-29)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 4873,
+    "customer": "cust-LR29",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-02T10:00"
+   }
+  },
+  "orders_get(LRO-30)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 5610,
+    "customer": "cust-LR30",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-03T10:00"
+   }
+  },
+  "orders_get(LRO-27)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 3399,
+    "customer": "cust-LR27",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-28T10:00"
+   }
+  },
+  "orders_get(LRO-31)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 6347,
+    "customer": "cust-LR31",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-04T10:00"
+   }
+  },
+  "orders_get(LRO-28)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 4136,
+    "customer": "cust-LR28",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-01T10:00"
+   }
+  },
+  "orders_get(LRO-32)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 7084,
+    "customer": "cust-LR32",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-05T10:00"
+   }
+  },
+  "orders_get(LRO-44)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 6928,
+    "customer": "cust-LR44",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-17T10:00"
+   }
+  },
+  "orders_get(LRO-45)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 7665,
+    "customer": "cust-LR45",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-18T10:00"
+   }
+  },
+  "orders_get(LRO-41)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 4717,
+    "customer": "cust-LR41",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-14T10:00"
+   }
+  },
+  "orders_get(LRO-43)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 6191,
+    "customer": "cust-LR43",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-16T10:00"
+   }
+  },
+  "orders_get(LRO-46)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 8402,
+    "customer": "cust-LR46",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-19T10:00"
+   }
+  },
+  "orders_get(LRO-42)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 5454,
+    "customer": "cust-LR42",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-15T10:00"
+   }
+  },
+  "orders_get(LRO-47)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 9139,
+    "customer": "cust-LR47",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-20T10:00"
+   }
+  },
+  "orders_get(LRO-48)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 9876,
+    "customer": "cust-LR48",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-21T10:00"
+   }
+  },
+  "orders_get(LRO-49)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 1613,
+    "customer": "cust-LR49",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-22T10:00"
+   }
+  },
+  "orders_get(LRO-50)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 2350,
+    "customer": "cust-LR50",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-23T10:00"
+   }
+  },
+  "orders_get(LRO-51)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 3087,
+    "customer": "cust-LR51",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-24T10:00"
+   }
+  },
+  "orders_get(LRO-52)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 3824,
+    "customer": "cust-LR52",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-25T10:00"
+   }
+  },
+  "orders_get(LRO-1)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 2237,
+    "customer": "cust-LR1",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-02T10:00"
+   }
+  },
+  "orders_get(LRO-2)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 2974,
+    "customer": "cust-LR2",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-03T10:00"
+   }
+  },
+  "orders_get(LRO-3)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 3711,
+    "customer": "cust-LR3",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-04T10:00"
+   }
+  },
+  "orders_get(LMO-1)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 2237,
+    "customer": "cust-LM1",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-02T10:00"
+   }
+  },
+  "orders_get(LMO-2)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 2974,
+    "customer": "cust-LM2",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-03T10:00"
+   }
+  },
+  "orders_get(LRO-4)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 4448,
+    "customer": "cust-LR4",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-05T10:00"
+   }
+  },
+  "orders_get(LMO-4)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 4448,
+    "customer": "cust-LM4",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-05T10:00"
+   }
+  },
+  "orders_get(LMO-3)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 3711,
+    "customer": "cust-LM3",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-04T10:00"
+   }
+  },
+  "orders_get(LMO-5)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 5185,
+    "customer": "cust-LM5",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-06T10:00"
+   }
+  },
+  "orders_get(LMO-6)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 5922,
+    "customer": "cust-LM6",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-07T10:00"
+   }
+  },
+  "orders_get(LMO-7)": {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 6659,
+    "customer": "cust-LM7",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-08T10:00"
+   }
+  },
+  "kitchen_get_cutoffs()": {
+   "cutoffs": {
+    "tue": "sun 18:00",
+    "thu": "tue 18:00",
+    "sat": "thu 18:00"
+   },
+   "tz": "Europe/Dublin"
+  },
+  "payments_get(LKO-4)": {
+   "credited": 0,
+   "order_id": "LKO-4",
+   "paid": 29999,
+   "refunded": 0,
+   "remaining": 29999
+  },
+  "payments_get(LKO-17)": {
+   "credited": 0,
+   "order_id": "LKO-17",
+   "paid": 6400,
+   "refunded": 0,
+   "remaining": 6400
+  },
+  "payments_get(LRO-23)": {
+   "credited": 0,
+   "order_id": "LRO-23",
+   "paid": 9451,
+   "refunded": 0,
+   "remaining": 9451
+  },
+  "payments_get(LRO-30)": {
+   "credited": 0,
+   "order_id": "LRO-30",
+   "paid": 5610,
+   "refunded": 0,
+   "remaining": 5610
+  },
+  "payments_get(LKO-19)": {
+   "credited": 0,
+   "order_id": "LKO-19",
+   "paid": 5900,
+   "refunded": 0,
+   "remaining": 5900
+  },
+  "payments_get(LRO-26)": {
+   "credited": 0,
+   "order_id": "LRO-26",
+   "paid": 2662,
+   "refunded": 0,
+   "remaining": 2662
+  },
+  "payments_get(LRO-29)": {
+   "credited": 0,
+   "order_id": "LRO-29",
+   "paid": 4873,
+   "refunded": 0,
+   "remaining": 4873
+  },
+  "payments_get(LRO-25)": {
+   "credited": 0,
+   "order_id": "LRO-25",
+   "paid": 1925,
+   "refunded": 0,
+   "remaining": 1925
+  },
+  "payments_get(LRO-27)": {
+   "credited": 0,
+   "order_id": "LRO-27",
+   "paid": 3399,
+   "refunded": 0,
+   "remaining": 3399
+  },
+  "payments_get(LRO-31)": {
+   "credited": 0,
+   "order_id": "LRO-31",
+   "paid": 6347,
+   "refunded": 0,
+   "remaining": 6347
+  },
+  "payments_get(LKO-18)": {
+   "credited": 0,
+   "order_id": "LKO-18",
+   "paid": 6400,
+   "refunded": 0,
+   "remaining": 6400
+  },
+  "payments_get(LRO-28)": {
+   "credited": 0,
+   "order_id": "LRO-28",
+   "paid": 4136,
+   "refunded": 0,
+   "remaining": 4136
+  },
+  "payments_get(LRO-32)": {
+   "credited": 0,
+   "order_id": "LRO-32",
+   "paid": 7084,
+   "refunded": 0,
+   "remaining": 7084
+  },
+  "payments_get(LKO-20)": {
+   "credited": 0,
+   "order_id": "LKO-20",
+   "paid": 5900,
+   "refunded": 0,
+   "remaining": 5900
+  },
+  "payments_get(LKO-26)": {
+   "credited": 0,
+   "order_id": "LKO-26",
+   "paid": 5900,
+   "refunded": 0,
+   "remaining": 5900
+  },
+  "payments_get(LRO-41)": {
+   "credited": 0,
+   "order_id": "LRO-41",
+   "paid": 4717,
+   "refunded": 0,
+   "remaining": 4717
+  },
+  "payments_get(LRO-45)": {
+   "credited": 0,
+   "order_id": "LRO-45",
+   "paid": 7665,
+   "refunded": 0,
+   "remaining": 7665
+  },
+  "payments_get(LRO-42)": {
+   "credited": 0,
+   "order_id": "LRO-42",
+   "paid": 5454,
+   "refunded": 0,
+   "remaining": 5454
+  },
+  "payments_get(LRO-43)": {
+   "credited": 0,
+   "order_id": "LRO-43",
+   "paid": 6191,
+   "refunded": 0,
+   "remaining": 6191
+  },
+  "payments_get(LRO-44)": {
+   "credited": 0,
+   "order_id": "LRO-44",
+   "paid": 6928,
+   "refunded": 0,
+   "remaining": 6928
+  },
+  "payments_get(LRO-46)": {
+   "credited": 0,
+   "order_id": "LRO-46",
+   "paid": 8402,
+   "refunded": 0,
+   "remaining": 8402
+  },
+  "payments_get(LKO-36)": {
+   "credited": 0,
+   "order_id": "LKO-36",
+   "paid": 6400,
+   "refunded": 0,
+   "remaining": 6400
+  },
+  "payments_get(LRO-47)": {
+   "credited": 0,
+   "order_id": "LRO-47",
+   "paid": 9139,
+   "refunded": 0,
+   "remaining": 9139
+  },
+  "payments_get(LRO-48)": {
+   "credited": 0,
+   "order_id": "LRO-48",
+   "paid": 9876,
+   "refunded": 0,
+   "remaining": 9876
+  },
+  "payments_get(LRO-49)": {
+   "credited": 0,
+   "order_id": "LRO-49",
+   "paid": 1613,
+   "refunded": 0,
+   "remaining": 1613
+  },
+  "payments_get(LRO-50)": {
+   "credited": 0,
+   "order_id": "LRO-50",
+   "paid": 2350,
+   "refunded": 0,
+   "remaining": 2350
+  },
+  "payments_get(LRO-51)": {
+   "credited": 0,
+   "order_id": "LRO-51",
+   "paid": 3087,
+   "refunded": 0,
+   "remaining": 3087
+  },
+  "payments_get(LKO-27)": {
+   "credited": 0,
+   "order_id": "LKO-27",
+   "paid": 5900,
+   "refunded": 0,
+   "remaining": 5900
+  },
+  "payments_get(LRO-1)": {
+   "credited": 0,
+   "order_id": "LRO-1",
+   "paid": 2237,
+   "refunded": 0,
+   "remaining": 2237
+  },
+  "payments_get(LRO-2)": {
+   "credited": 0,
+   "order_id": "LRO-2",
+   "paid": 2974,
+   "refunded": 0,
+   "remaining": 2974
+  },
+  "payments_get(LKO-1)": {
+   "credited": 0,
+   "order_id": "LKO-1",
+   "paid": 5900,
+   "refunded": 0,
+   "remaining": 5900
+  },
+  "payments_get(LKO-2)": {
+   "credited": 0,
+   "order_id": "LKO-2",
+   "paid": 6400,
+   "refunded": 0,
+   "remaining": 6400
+  },
+  "payments_get(LRO-3)": {
+   "credited": 0,
+   "order_id": "LRO-3",
+   "paid": 3711,
+   "refunded": 0,
+   "remaining": 3711
+  },
+  "payments_get(LMO-1)": {
+   "credited": 0,
+   "order_id": "LMO-1",
+   "paid": 2237,
+   "refunded": 0,
+   "remaining": 2237
+  },
+  "payments_get(LKO-3)": {
+   "credited": 0,
+   "order_id": "LKO-3",
+   "paid": 6400,
+   "refunded": 0,
+   "remaining": 6400
+  },
+  "payments_get(LRO-4)": {
+   "credited": 0,
+   "order_id": "LRO-4",
+   "paid": 4448,
+   "refunded": 0,
+   "remaining": 4448
+  },
+  "payments_get(LMO-3)": {
+   "credited": 0,
+   "order_id": "LMO-3",
+   "paid": 3711,
+   "refunded": 0,
+   "remaining": 3711
+  },
+  "payments_get(LMO-2)": {
+   "credited": 0,
+   "order_id": "LMO-2",
+   "paid": 2974,
+   "refunded": 0,
+   "remaining": 2974
+  },
+  "payments_get(LMO-4)": {
+   "credited": 0,
+   "order_id": "LMO-4",
+   "paid": 4448,
+   "refunded": 0,
+   "remaining": 4448
+  },
+  "payments_get(LMO-5)": {
+   "credited": 0,
+   "order_id": "LMO-5",
+   "paid": 5185,
+   "refunded": 0,
+   "remaining": 5185
+  },
+  "payments_get(LMO-6)": {
+   "credited": 0,
+   "order_id": "LMO-6",
+   "paid": 5922,
+   "refunded": 0,
+   "remaining": 5922
+  },
+  "payments_get(LMO-7)": {
+   "credited": 0,
+   "order_id": "LMO-7",
+   "paid": 6659,
+   "refunded": 0,
+   "remaining": 6659
+  },
+  "helpdesk_search(LKO-17)": {
+   "ticket_ids": [
+    "LK-17"
+   ]
+  },
+  "helpdesk_search(LKO-18)": {
+   "ticket_ids": [
+    "LK-18"
+   ]
+  },
+  "helpdesk_search(LKO-20)": {
+   "ticket_ids": [
+    "LK-20"
+   ]
+  },
+  "helpdesk_search(LKO-26)": {
+   "ticket_ids": [
+    "LK-26"
+   ]
+  },
+  "helpdesk_search(LKO-36)": {
+   "ticket_ids": [
+    "LK-36"
+   ]
+  },
+  "helpdesk_search(LKO-1)": {
+   "ticket_ids": [
+    "LK-1"
+   ]
+  },
+  "helpdesk_search(LKO-2)": {
+   "ticket_ids": [
+    "LK-2"
+   ]
+  },
+  "helpdesk_search(LKO-3)": {
+   "ticket_ids": [
+    "LK-3"
+   ]
+  },
+  "helpdesk_search(LKO-4)": {
+   "ticket_ids": [
+    "LK-4"
+   ]
+  }
+ }
+}

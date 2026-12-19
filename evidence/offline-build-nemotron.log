@@ -1,0 +1,4 @@
+17:38:51 records 148 tickets 15 questions 60
+17:38:51 mold rules 15
+17:42:25 checks ERR ValueError('examiner returned no cases')
+17:45:48 code ERR SyntaxError('invalid syntax', ('app/desk.py', 135, 36, '        if g(line, "kind", default "") == "meal":\n', 135, 38))
