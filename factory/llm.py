@@ -13,7 +13,7 @@ from .config import (BUDGET_USD, BUILDER_MODEL, EXAMINER_MODEL, MODEL_ANTHROPIC_
                      MODEL_OPENAI_BASE_URL, READER_MODEL)
 
 # USD per million tokens (in, out). Unknown models are priced at the first entry's rate to stay conservative.
-PRICES = {"default": (3.0, 15.0), "claude-sonnet-5.5": (2.0, 10.0), "gpt-5.6-terra": (2.0, 12.0), "claude-haiku": (1.0, 5.0), "claude-sonnet": (3.0, 15.0), "claude-opus": (5.0, 25.0),
+PRICES = {"default": (3.0, 15.0), "claude-haiku-5.5": (0.1, 0.5), "gpt-5.6-luna": (0.2, 1.2), "claude-sonnet-5.5": (2.0, 10.0), "gpt-5.6-terra": (2.0, 12.0), "claude-haiku": (1.0, 5.0), "claude-sonnet": (3.0, 15.0), "claude-opus": (5.0, 25.0),
           "gpt-4o-mini": (0.15, 0.6), "gpt-4.1-mini": (0.4, 1.6), "gemini": (0.3, 2.5), "llama": (0.1, 0.3)}
 
 SPENT = {"usd": 0.0}
@@ -130,7 +130,11 @@ async def chat(stage: str, system: str, user: str, usage: Usage | None = None, m
                     if "gemini" in m:
                         body["reasoning_effort"] = __import__("os").environ.get("HARNESS_REASONING", "low")
                     if "openrouter" in MODEL_OPENAI_BASE_URL:  # hidden reasoning can eat the whole reply budget
-                        body["reasoning"] = {"effort": "medium" if stage == "implement" else __import__("os").environ.get("HARNESS_REASONING", "low")}
+                        body["reasoning"] = {"effort": __import__("os").environ.get("HARNESS_BUILD_REASONING", "medium") if stage == "implement" else __import__("os").environ.get("HARNESS_REASONING", "low")}
+                    if "openrouter" in MODEL_OPENAI_BASE_URL and ("haiku" in m or (body.get("reasoning") or {}).get("effort") == "off"):
+                        body["reasoning"] = {"enabled": False}
+                    if stage == "analyse" and "openrouter" in MODEL_OPENAI_BASE_URL:  # the mold must be valid JSON
+                        body["response_format"] = {"type": "json_object"}
                     try:
                         r = await c.post(MODEL_OPENAI_BASE_URL.rstrip("/") + "/chat/completions",
                                          headers={"Authorization": f"Bearer {key}"}, json=body)

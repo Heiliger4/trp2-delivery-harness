@@ -111,8 +111,15 @@ async def analyse(view: dict, qa: list[dict], tools: dict, order: dict, usage: l
            "decisions: [{decision, reason}]. Mark every value nobody stated as default with a reason. JSON only.")
     user = (f"Request ({order.get('client_name')}):\n{order.get('request_text')}\n\nBrief/view:\n{json.dumps(view, default=str)[:8000]}\n\n"
             f"Services:\n{_services_doc(tools)}\n\nTranscript:\n{_transcript(qa)}")
-    text = await llm.chat("analyse", sys, user, usage, max_tokens=24000, timeout=420)
-    m = llm.extract_json(text)
+    for attempt in range(3):
+        text = await llm.chat("analyse", sys, user, usage, max_tokens=24000, timeout=420)
+        try:
+            m = llm.extract_json(text)
+            break
+        except json.JSONDecodeError as e:  # ask again, saying what was wrong
+            if attempt == 2:
+                raise
+            user += f"\n\nYour last reply was not valid JSON ({e}). Return one valid JSON object, escaping quotes inside strings."
     if not isinstance(m, dict) or "rules" not in m:
         raise ValueError("analyse returned no mold")
     m.setdefault("interface", {})

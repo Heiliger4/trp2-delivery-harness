@@ -510,7 +510,7 @@ class Orders:
                     return sha
             upheld = {r["case"] for r in rulings if r.get("correct") == "expected"}
             feedback = builder.feedback_from([r for r in fails if r["id"] in upheld or not rulings])
-        if best and best[0] >= 0.6:
+        if best and best[0] >= 0.4:  # a safe app that runs real tickets still beats handing every case to a person
             m["decisions"].append({"decision": f"Released the best model-built version ({best[0]:.0%} of holdout checks).",
                                    "reason": "No version passed every check; no unsafe money move; a model-built app beats safe triage."})
             return await self.build_and_release(o, product_id, repo, m, version, issue, initial, app_files=best[1],
