@@ -133,6 +133,10 @@ class World:
                           "attempt": attempt, "result": res})
                 return res
             except ToolError as e:
+                ch = args.get("channel")
+                if "channel_unknown" in e.message and isinstance(ch, str) and ch.startswith("#"):
+                    args = {**args, "channel": ch.lstrip("#")}  # people write #name, some services want name
+                    continue
                 self.log({"event": "call", "tool": tool, "args": args, "ok": False, "attempt": attempt,
                           "error": e.message[:500]})
                 transient = e.transient and e.status not in (401, 403) and "expired" not in e.message.lower()

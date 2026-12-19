@@ -204,6 +204,16 @@ def run(release_dir: pathlib.Path, env: dict, tickets: list[dict], now: str, rec
             msgs = [f"{i}: {json.dumps((records or {}).get('helpdesk_get_ticket|' + json.dumps({'ticket_id': i}), {}))[:260]}" for i in unclear[:4]]
             problems.insert(0, f"{len(unclear)} of {len(outs)} real tickets were not decided; most must be solved by the rules. "
                                "Read the message text and take prices from the order's lines when no subscription is found. Examples:\n" + "\n".join(msgs))
+        for e in json.loads(p.stdout.split("@@SMOKE@@")[1]):
+            if e.get("event") != "write":
+                continue
+            args, tool = e.get("args") or {}, e.get("tool", "")
+            empty = [k for k, v in args.items() if v == ""]
+            if empty:
+                problems.append(f"{tool} was called with an empty {', '.join(empty)}: ask the customer instead")
+            amt = args.get("amount")
+            if amt is not None and (not str(amt).isdigit() or 0 < float(amt) < 100):
+                problems.append(f"{tool} sent amount {amt}: amounts are whole minor units (cents), 14 euros is 1400")
         return list(dict.fromkeys(problems))[:8]
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -50,6 +50,9 @@ Read the customer's text with keyword rules first; use ctx.reader only when the 
 Many tickets are complaints or requests from customers with no subscription you can find: take item names and prices
 from the order's lines, and if the order has no lines use the order total as the upper bound. Evidence such as a photo is
 often only said in the text ("photo attached"). The helpdesk ticket's kind, when present, says what the request is.
+Service calls take money as whole MINOR units (cents): 14.00 euros is 1400. Never send a write with an empty text,
+address or meal: ask the customer instead. Ask for approval only where a rule names the amount or group that needs it;
+a small store credit or refund below the limit is paid directly.
 Hand a case to a person only when a rule says so or the message truly cannot be read.
 A rule changed by a change order applies from that change's effective_from (compare with delivery virtual_now).
 """
