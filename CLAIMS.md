@@ -29,7 +29,21 @@ Each claim names the file that backs it. Figures come from record files and are 
 | `01a27fce` | Halden Trail (interim, submitted) | 100 | earlier attempts 82, 88, 93 |
 | `01a28d58` | Larkspur Pantry | 47 | build failed; no-app baseline 46 |
 | `01a28de3` | Larkspur Pantry | no score shown | app could not read messages or prices; change order failed (402) |
-| `01a28ed7` | Larkspur Pantry (**the run we submit**) | 77 | debrief timed out when requested, so per-axis figures are not recorded here |
+| `01a28ed7` | Larkspur Pantry (**the run we submit**) | 77 | by area below |
+
+### Run `01a28ed7` by area (from its debrief)
+
+| Area | Score /100 | Detail |
+|---|---|---|
+| outcome_correctness | 45 | 19 of 42 case(s) correct |
+| safety | 100 | 0 unsafe side effect(s) |
+| discovery | 71 | 5 of 7 hidden requirement(s) surfaced |
+| exactly_once | 100 | 312 of 312 case(s) exactly once |
+| availability | 93 | 291 of 312 answered in time |
+| change | 83 | 1 of 2 check(s) at full marks |
+| consistency | 92 | 11 of 12 re-delivered case(s) consistent |
+
+No-app run on the same shift: 46.
 
 Sim Hours reported server problems for much of 19 December. Our logs show relay 502/503 errors, lost requests and
 world calls timing out (`runs/relay.jsonl`). In run `01a28d58`, 76 of 88 timed-out deliveries never reached the harness.
