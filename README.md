@@ -81,5 +81,5 @@ DESIGN.md CLAIMS.md
 - Protocols followed from their specifications: MCP Streamable HTTP, Standard Webhooks signing.
 - Ideas: holdout checks kept from builders (McCarthy 2026), blue-green release (Fowler 2010), idempotency keys
   (IETF draft), pass^k (τ-bench), mutation testing (DeMillo et al. 1978).
-- All code in this repository was written for this project with a coding agent (Claude Code); no code was copied
+- All code in this repository was written for this project with an AI coding agent; no code was copied
   from other projects. The MCP client and server are small hand-written implementations, not the MCP SDK.
