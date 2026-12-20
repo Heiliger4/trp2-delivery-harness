@@ -20,7 +20,7 @@ from appkit.mcp_client import MCPClient, ToolError
 
 from . import consistency
 from . import discovery, examiner, llm, mold as moldlib, smoke
-from .config import (GITHUB_TOKEN, KILL_SWITCH, PUBLIC_URL, RECORDS, TEMPLATES, VAR)
+from .config import (GITHUB_TOKEN, KILL_SWITCH, PUBLIC_URL, RECORDS, TEMPLATES, VAR, CHECKS)
 from .deploy import Deployer
 from .ledger import Stage
 from .repo import ProductRepo
@@ -289,13 +289,8 @@ class Orders:
 
     async def build_and_release(self, o, product_id, repo: ProductRepo, m: dict, version: str, issue: int, initial: bool,
                                 app_files: dict | None = None, checks: str | None = None, harness: str = "template-instantiate",
-                                model: str = "none", usage=None, ungated: bool = False, final: bool = True) -> str | None:
+                                model: str = "none", usage=None, final: bool = True) -> str | None:
         order_id, run_id = o["order_id"], o.get("run_id") or "local"
-        stale = consistency.check(m)
-        if stale:  # recorded for a person; it does not stop the release
-            (RECORDS / "gate").mkdir(exist_ok=True)
-            with (RECORDS / "gate" / "consistency.jsonl").open("a") as f:
-                f.write(json.dumps({"product_id": product_id, "version": version, "run_id": run_id, "problems": stale}) + "\n")
         template = m.get("template", "refund_desk")
         checks = checks or ("refund_desk" if template == "refund_desk" else product_id)
         self.set_state(order_id, "building", "implement")
@@ -332,10 +327,7 @@ class Orders:
         shutil.rmtree(rel, ignore_errors=True)
         repo.export(sha, rel)
         with Stage(product_id, "evaluate", "examiner-gate", "none (holdout cases)", run_id, order_id, version=version, commit_tested=sha) as s:
-            if ungated:
-                res = {"ok": True, "passed": 0, "total": 0, "k": 0, "results": [], "ungated": True}
-            else:
-                res = await asyncio.to_thread(examiner.run_checks, rel, checks, 3)  # never block: orders must be answered in 10 s
+            res = await asyncio.to_thread(self.gate_checks, rel, template, checks, m)  # never block: orders must be answered in 10 s
             gate = {"product_id": product_id, "version": version, "commit": sha, "run_id": run_id, "order_id": order_id, "checks": checks,
                     "passed": res.get("passed"), "total": res.get("total"), "k": res.get("k"), "ok": res["ok"],
                     "failures": [r for r in res.get("results", []) if not r["pass"]], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
@@ -343,8 +335,9 @@ class Orders:
             gdir.mkdir(exist_ok=True)
             with (gdir / "gate.jsonl").open("a") as f:
                 f.write(json.dumps(gate) + "\n")
-            s.outcome = ("released UNGATED (fallback)" if ungated else "pass") if res["ok"] else f"fail ({res.get('passed')}/{res.get('total')})"
-            gate["ungated"] = ungated
+            s.outcome = "pass" if res["ok"] else f"blocked ({res.get('passed')}/{res.get('total')})"
+            s.notes = str(res.get("error", ""))[:600]
+            gate["error"] = res.get("error", "")
             s.commit = sha
         if not res["ok"]:
             # The issue names rules and aspects only: the builder must not read the holdout cases.
@@ -364,6 +357,22 @@ class Orders:
             s.commit = sha
             s.notes = f"port {v.port}; switched from {rec['from']}; {push}"
         return sha
+
+    def gate_checks(self, rel, template: str, checks: str, m: dict) -> dict:
+        """The gate. A version goes live only if its required checks exist, cover the approval thresholds, the mold
+        agrees with itself and every check passes. A hold-for-a-person version must only move nothing."""
+        if template == "safe_triage":
+            return examiner.holding_check(rel)
+        spec = CHECKS / checks / "cases.json"
+        if not spec.exists():
+            return {"ok": False, "error": f"required checks are absent for {checks}", "results": []}
+        problems = consistency.check(m)
+        if template != "refund_desk":
+            problems += consistency.missing_boundaries(json.loads(spec.read_text()), m)
+        res = examiner.run_checks(rel, checks, 3)
+        if problems:
+            res = {**res, "ok": False, "error": "; ".join(problems + [str(res.get("error", ""))]).strip("; ")}
+        return res
 
     async def build_generic(self, o, product_id, repo: ProductRepo, issue: int, view, d, tools: dict, services: list):
         """No template fits: the builder model writes the mold and the code, the examiner model writes the checks."""
@@ -414,18 +423,18 @@ class Orders:
                 m2["decisions"] = [{"decision": f"Re-released the code of commit {old['commit'][:12]} with that run's pre-change mold.",
                                     "reason": f"Built by this harness for the same order in run {old['run_id']}; it handles the practice tickets without faults."}]
                 sha = await self.build_and_release(o, product_id, repo, m2, version, issue, True, app_files=old["files"],
-                                                   harness="reuse-finished-release", ungated=True)
-                return m2, version, sha
+                                                   harness="reuse-finished-release", final=False)
+                if sha:
+                    return m2, version, sha
         sha = await self.model_build(o, product_id, repo, m, version, issue, tools, samples, tickets, True,
                                      old["files"] if old else None)
         if sha:
             return m, version, sha
-        # Last resort: safe triage. It moves no money and hands every case to a person. Disclosed as ungated.
+        # Last resort: safe triage. It moves no money and hands every case to a person; the gate checks exactly that.
         m["template"] = "safe_triage"
-        m["decisions"].append({"decision": "Released safe triage (no money moves; every case to a person) without holdout checks.",
+        m["decisions"].append({"decision": "Released safe triage (no money moves; every case to a person).",
                                "reason": "No model-built version passed the gate safely in three tries (or no builder model was set)."})
-        sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, harness="template-instantiate",
-                                           ungated=True)
+        sha = await self.build_and_release(o, product_id, repo, m, version, issue, True, harness="template-instantiate")
         return m, version, sha
 
     def finished_release(self, repo: ProductRepo, product_id: str, change_text: str | None = None) -> dict | None:
@@ -474,7 +483,7 @@ class Orders:
 
     async def model_build(self, o, product_id, repo: ProductRepo, m: dict, version: str, issue: int, tools: dict,
                           samples: dict, tickets: list, initial: bool, previous: dict | None = None) -> str | None:
-        """Builder writes, practice smoke test, examiner's checks, judge; release the first that passes, else the best safe one."""
+        """Builder writes, practice smoke test, examiner's checks, judge; release only a version that passes the gate."""
         from . import builder
         if not (llm.available("implement") and llm.available("examine")):
             return None
@@ -513,7 +522,7 @@ class Orders:
             if found:
                 known = "On the practice copy:\n" + "\n".join(f"- {p}" for p in found)
         examined, first = await asyncio.gather(checks(), write(known))
-        feedback, best = "", None  # best = (score, files)
+        feedback = ""
         tries = int(os.environ.get("HARNESS_BUILD_TRIES", "4"))
         for attempt in range(tries):
             self.check_kill()
@@ -528,11 +537,8 @@ class Orders:
                                     "tickets": len(tickets), "problems": problems}) + "\n")
             if problems and attempt < tries - 1:
                 feedback = "On the practice copy:\n" + "\n".join(f"- {p}" for p in problems)
-                if best is None:
-                    best = (0.0, files)
                 continue
-            if not examined:
-                best = (1.0, files)
+            if not examined or consistency.blocking(problems):  # no checks, or it still fails on practice tickets
                 break
             sha = await self.build_and_release(o, product_id, repo, m, version, issue, initial, app_files=files,
                                                harness="model-builder", model=llm.ROUTES["implement"], usage=u, final=False)
@@ -540,10 +546,6 @@ class Orders:
                 return sha
             res = getattr(self, "last_gate", {}) or {}
             fails = [r for r in res.get("results", []) if not r["pass"]]
-            share = (res.get("passed") or 0) / max(1, res.get("total") or 1)
-            unsafe = any(any(f.startswith("unsafe") for f in r["fails"]) for r in fails)
-            if not unsafe and (best is None or share > best[0]):  # never keep a version that overpays
-                best = (share, files)
             with Stage(product_id, "adjudicate", "judge", llm.ROUTES["examine"], run_id, order_id, version=version) as s:
                 ju = llm.Usage()
                 try:
@@ -561,12 +563,7 @@ class Orders:
                     return sha
             upheld = {r["case"] for r in rulings if r.get("correct") == "expected"}
             feedback = builder.feedback_from([r for r in fails if r["id"] in upheld or not rulings])
-        if best and best[0] >= 0.4:  # a safe app that runs real tickets still beats handing every case to a person
-            m["decisions"].append({"decision": f"Released the best model-built version ({best[0]:.0%} of holdout checks).",
-                                   "reason": "No version passed every check; no unsafe money move; a model-built app beats safe triage."})
-            return await self.build_and_release(o, product_id, repo, m, version, issue, initial, app_files=best[1],
-                                                harness="model-builder", model=llm.ROUTES["implement"], ungated=True)
-        return None
+        return None  # no version passed: nothing is released from here
 
     async def change_generic(self, o, product_id, repo: ProductRepo, m: dict, issue: int, version: str) -> tuple[dict, str | None]:
         from . import builder
@@ -585,6 +582,7 @@ class Orders:
             if new.get(k):
                 m2[k] = new[k]
         m2["policy"].update(new.get("policy") or {})
+        consistency.supersede(m2)
         m2["policy"]["version"] = version
         m2["param_sources"].update(new.get("param_sources") or {})
         m2["interface"] = {**(new.get("interface") or fixed), **{k: fixed[k] for k in ("statuses", "action_types", "money_actions", "plan_shape") if k in fixed}}
@@ -646,11 +644,11 @@ class Orders:
                     m2 = {**old["mold"], "order_id": m.get("order_id")}
                     m2["changes"] = [{**m2["changes"][-1], "version": version, "order_id": order_id}]
                     sha = await self.build_and_release(o, product_id, repo, m2, version, issue, False, app_files=old["files"],
-                                                       harness="reuse-finished-release", ungated=True)
-            patch = m2["changes"][-1]["patch"]
+                                                       harness="reuse-finished-release", final=False)
             if not sha:  # keep the live version: a failed rebuild must never replace it
-                self.set_state(order_id, "failed", "evaluate", "change could not be built safely; previous version stays live")
+                self.set_state(order_id, "failed", "evaluate", "change did not pass the gate; previous version stays live")
                 return
+            patch = m2["changes"][-1]["patch"]
         else:
             with Stage(product_id, "analyse-change", "change-reader", "rules first, model if rules read nothing", run_id, order_id) as s:
                 u = llm.Usage()

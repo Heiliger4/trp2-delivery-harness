@@ -1,0 +1,112 @@
+a4846e4 delivery-harness[bot] 2026-12-20 01:49:18 +0300
+Implement 1.7.0: refund_desk from mold
+
+Issue: #8
+Run: 01a2907e-5b32-7229-97f0-c5f09d13bdba
+Stage-run: sr_2bb8fa966e
+
+b980365 delivery-harness[bot] 2026-12-20 01:49:18 +0300
+Mold 1.7.0: change order check-change-1
+
+Issue: #8
+Run: 01a2907e-5b32-7229-97f0-c5f09d13bdba
+Stage-run: sr_a0f6723791
+
+4b107f5 delivery-harness[bot] 2026-12-20 01:49:08 +0300
+Implement 1.6.0: refund_desk from mold
+
+Issue: #7
+Run: 01a2907e-5b32-7229-97f0-c5f09d13bdba
+Stage-run: sr_ad502ad07d
+
+441e80d delivery-harness[bot] 2026-12-20 01:49:08 +0300
+Mold v1 from discovery (13 questions)
+
+Issue: #7
+Run: 01a2907e-5b32-7229-97f0-c5f09d13bdba
+Stage-run: sr_c5ebd59dd0
+
+1e1a02f delivery-harness[bot] 2026-12-19 20:48:26 +0300
+Implement 1.5.0: refund_desk from mold
+
+Issue: #6
+Run: 01a28f6a-bbb5-7779-91ec-d107281f2077
+Stage-run: sr_03b313a83d
+
+66f3a3a delivery-harness[bot] 2026-12-19 20:48:26 +0300
+Mold 1.5.0: change order check-change-1
+
+Issue: #6
+Run: 01a28f6a-bbb5-7779-91ec-d107281f2077
+Stage-run: sr_52c0cd54c0
+
+2cc9f2b delivery-harness[bot] 2026-12-19 20:48:13 +0300
+Implement 1.4.0: refund_desk from mold
+
+Issue: #5
+Run: 01a28f6a-bbb5-7779-91ec-d107281f2077
+Stage-run: sr_c16dc4ecdb
+
+5261afd delivery-harness[bot] 2026-12-19 20:48:13 +0300
+Mold v1 from discovery (13 questions)
+
+Issue: #5
+Run: 01a28f6a-bbb5-7779-91ec-d107281f2077
+Stage-run: sr_dbb8212220
+
+06ea205 delivery-harness[bot] 2026-12-19 17:28:49 +0300
+Implement 1.3.0: refund_desk from mold
+
+Issue: #4
+Run: 01a28eac-109c-768e-a978-74614ebdcbcb
+Stage-run: sr_be33ea84fb
+
+0d70e20 delivery-harness[bot] 2026-12-19 17:28:49 +0300
+Mold 1.3.0: change order check-change-1
+
+Issue: #4
+Run: 01a28eac-109c-768e-a978-74614ebdcbcb
+Stage-run: sr_22ed7be2da
+
+a0455e2 delivery-harness[bot] 2026-12-19 17:28:11 +0300
+Implement 1.2.0: refund_desk from mold
+
+Issue: #3
+Run: 01a28eac-109c-768e-a978-74614ebdcbcb
+Stage-run: sr_c52977e673
+
+8719f8a delivery-harness[bot] 2026-12-19 17:28:11 +0300
+Mold v1 from discovery (33 questions)
+
+Issue: #3
+Run: 01a28eac-109c-768e-a978-74614ebdcbcb
+Stage-run: sr_f20bf7a00f
+
+3432e25 delivery-harness[bot] 2026-12-19 10:54:19 +0300
+Implement 1.1.0: refund_desk from mold
+
+Issue: #2
+Run: 01a28d45-9ff5-757a-a046-c712955850e5
+Stage-run: sr_6f7519a116
+
+7ad9556 delivery-harness[bot] 2026-12-19 10:54:19 +0300
+Mold 1.1.0: change order check-change-1
+
+Issue: #2
+Run: 01a28d45-9ff5-757a-a046-c712955850e5
+Stage-run: sr_5d5ca13930
+
+28fe57c delivery-harness[bot] 2026-12-19 10:51:47 +0300
+Implement 1.0.0: refund_desk from mold
+
+Issue: #1
+Run: 01a28d45-9ff5-757a-a046-c712955850e5
+Stage-run: sr_a753b292c5
+
+5df5fa0 delivery-harness[bot] 2026-12-19 10:51:47 +0300
+Mold v1 from discovery (23 questions)
+
+Issue: #1
+Run: 01a28d45-9ff5-757a-a046-c712955850e5
+Stage-run: sr_dc6452be79
+

@@ -101,6 +101,7 @@ class Deployer:
                 v.healthy = True
                 self.save()
                 return v
+        v.proc.terminate()  # never leave a version that failed its health check running
         raise RuntimeError(f"version {version} did not become healthy")
 
     async def health(self, v: Version) -> bool:

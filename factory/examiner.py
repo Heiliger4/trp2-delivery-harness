@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -166,6 +167,15 @@ def run_checks(release_dir: pathlib.Path, template: str = "refund_desk", k: int 
     results = json.loads(p.stdout)
     return {"ok": all(r["pass"] for r in results), "results": results, "passed": sum(r["pass"] for r in results),
             "total": len(results), "k": k, "seconds": round(time.time() - t0, 2)}
+
+
+def holding_check(release_dir: pathlib.Path) -> dict:
+    """The one check a hold-for-a-person version must pass: its code names no call that moves money or changes an order."""
+    bad = re.compile(r"payments?_|refund|issue_credit|subscription_|update_address")
+    hits = [f"{f.name}: {w}" for f in sorted((pathlib.Path(release_dir) / "app").glob("*.py"))
+            for w in re.findall(r"""["']([a-z_]+)["']""", f.read_text()) if bad.search(w)]
+    result = {"id": "holding_moves_nothing", "rules": ["holding"], "pass": not hits, "fails": hits[:5]}
+    return {"ok": not hits, "results": [result], "passed": int(not hits), "total": 1, "k": 1}
 
 
 def mutation_test(release_dir: pathlib.Path, template: str = "refund_desk") -> dict:

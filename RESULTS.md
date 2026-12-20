@@ -33,13 +33,15 @@ Total over 168 stage runs: 3200.05 s, $1.3009.
 
 ## Per release and per accepted change
 
+Each ledger row is counted once: under the release it led to (same order and run, matched by version, otherwise the next release).
+
 | Product | Version | Order | Stage runs | Seconds | Cost USD |
 |---|---|---|---|---|---|
-| halden-trail-refund-desk | 1.0.0 | halden-order-1 (new) | 15 | 25.94 | 0.0000 |
-| halden-trail-refund-desk | 1.0.1 | halden-order-1 (new) | 15 | 25.94 | 0.0000 |
+| halden-trail-refund-desk | 1.0.0 | halden-order-1 (new) | 6 | 23.25 | 0.0000 |
+| halden-trail-refund-desk | 1.0.1 | halden-order-1 (new) | 3 | 0.88 | 0.0000 |
 | halden-trail-refund-desk | 1.1.0 | halden-change-1 (change) | 4 | 0.90 | 0.0000 |
-| halden-trail-refund-desk | 1.1.1 | halden-order-1 (new) | 15 | 25.94 | 0.0000 |
-| halden-trail-refund-desk | 1.1.2 | halden-order-1 (new) | 15 | 25.94 | 0.0000 |
+| halden-trail-refund-desk | 1.1.1 | halden-order-1 (new) | 3 | 0.89 | 0.0000 |
+| halden-trail-refund-desk | 1.1.2 | halden-order-1 (new) | 3 | 0.93 | 0.0000 |
 | halden-trail-refund-desk | 1.2.0 | halden-order-1 (new) | 5 | 191.87 | 0.0000 |
 | halden-trail-refund-desk | 1.3.0 | halden-change-1 (change) | 4 | 0.55 | 0.0000 |
 | halden-trail-refund-desk | 1.4.0 | halden-order-1 (new) | 5 | 299.91 | 0.0000 |
@@ -61,6 +63,9 @@ Total over 168 stage runs: 3200.05 s, $1.3009.
 | larkspur-pantry-generic-desk | 1.6.0 | larkspur-change-1 (change) | 1 | 0.01 | 0.0000 |
 | larkspur-pantry-generic-desk | 1.7.0 | larkspur-order-1 (new) | 5 | 87.61 | 0.0041 |
 | larkspur-pantry-generic-desk | 1.8.0 | larkspur-change-1 (change) | 3 | 0.44 | 0.0000 |
+| (no release) | - | - | 16 | 184.42 | 0.0057 |
+
+Check: 168 stage runs and $1.3009 above, equal to the ledger total.
 
 ## Per delivery
 
@@ -161,6 +166,18 @@ are sums over `ledger/ledger.jsonl` rows for that Sim Hours run. Offline figures
 | 2 | Same models, fixed limits (run `01a28de3`, 10:40) | Effect of the fix | Build passed 17/20 at best; $1.0397, of which $0.7132 code and $0.1091 judge. The change order failed with `402 Payment Required`: the key's $3 limit was nearly spent |
 | 3 | → build `z-ai/glm-5.3:free`, check `nemotron-3-ultra:free` (offline only) | No credit for the paid models | GLM: 17/22 checks, no crashes on 15 recorded tickets (`evidence/offline-build-glm.log`). Gemini tried alongside: 5/11 (`offline-build-gemini.log`). Before the live run GLM answered `429`, and Nemotron wrote code with a syntax error (`offline-build-nemotron.log`). Never used in a scored run |
 | 4 | → build `claude-haiku-5.5` with reasoning off, check `gpt-5.6-luna` (15:00) | Cheapest paid model that fits the remaining credit; with reasoning on it used all 32,000 output tokens and returned no code | Run `01a28ed7`: $0.0989 (about a tenth of change 2), build 12/16 at best, change 13/17 at best. Score 77 |
+
+### What each choice trades
+
+| # | Gains | Gives up, or risks |
+|---|---|---|
+| 1 | a checker that answered; a stronger builder | cost per build; large replies were cut off until limits were raised |
+| 2 | more checks passed (17/20 at best) | about $1.04 a run; the credit ran out before the change order |
+| 3 | no cost | rate limits (`429`) and code that did not load; no coverage that could be relied on in a live run |
+| 4 | about a tenth of the cost of change 2 | fewer checks passed at best (12/16); with reasoning off the builder is weaker on multi-rule cases |
+
+For an operator: use the paid builder when a release must pass the gate; use the cheap one for repairs that the
+practice test can verify; do not rely on free models during a timed run.
 
 `claude-haiku-5.5` returned invalid JSON for the mold once in testing; the harness now asks for a JSON object and
 retries. Fallbacks after 402/429/5xx are listed in `factory/llm.py` and `HARNESS_MODEL_FALLBACKS`.

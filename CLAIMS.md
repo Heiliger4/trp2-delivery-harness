@@ -133,11 +133,19 @@ Records: `deliveries/01a27d28-…jsonl`, `runs/relay.jsonl`, `ledger/ledger.json
 
 ## To a client
 
-Do not yet put the Larkspur box desk on live customers: it has not passed its own checks, and skip, pause and swap
-requests fail. The refund desk is the part we would trust: it passed every check and scored 100 on its solved case.
-Before trusting either, read the mold and confirm each parameter marked **default**, and have a person read the checks
-in `checks/` to see that they say what your policy means. Money waits for a person above your limit, and every money
-call carries a key so a repeat cannot pay twice.
+**Do not put either desk on live customers on the strength of these checks alone.**
+
+- **The Larkspur box desk is not safe to use.** It never passed its checks, its submitted versions were released with
+  no checks run, and skip, pause and swap requests fail.
+- **The refund desk did better, with limits you should know.** Its recorded gate rows all passed, but the same coding
+  agent wrote both the template and its checks, so **the examiner is not independent**: a misread policy would be
+  wrong in both and still pass.
+- **The gate records are not uniform.** The number of checks differs between releases (37 and 41 for Halden), the
+  automatic planted-bug rows show 0 of 0 for Larkspur, and the checks test decisions, not the calls sent to services.
+
+Before using either: read the mold and confirm each parameter marked **default**, have a person who did not build it
+read the checks in `checks/`, and try the service calls on a practice copy. Money waits for a person above your limit,
+and every money call carries a key so a repeat cannot pay twice.
 
 ## Changes after the deadline (20 December, after grading)
 
@@ -145,3 +153,11 @@ These were **not** part of any Sim Hours run or of commit `825d2ca`.
 - `factory/consistency.py` records money limits in a mold's text that disagree with its policy, and "over X" rewritten
   as "X or more" (`tests/test_consistency.py`). It records them in `gate/consistency.jsonl`; it does not block a release.
 - A stored app is no longer reused if the practice test sees a bad call or an empty value in a service call.
+- The gate now blocks a release without passing checks (`DESIGN.md`, "The gate"; `tests/test_gate.py`). Under this
+  rule the UNGATED releases listed above, including the submitted 1.7.0 and 1.8.0, would **not** have gone live.
+- The €20 / €300 conflict in the Larkspur mold was found by the grader, not by us. `factory/consistency.py` now reports
+  it; the old records are unchanged. The same run shows "over €20" rewritten as "€20 or more", and the Larkspur code's
+  separate missing-item limit is never reached (it tests the action name `missing`; the call passes `payments_refund`).
+- `RESULTS.md` counted a stage run once per release that shared its order and run; it now counts each row once.
+- The product repositories are copied to `evidence/product-repos/` (git bundle, log and issues), so issue numbers and
+  commits cited in the records can be checked: `git clone evidence/product-repos/<product>/repo.bundle`.

@@ -168,7 +168,7 @@ async def examine(product_id: str, mold: dict, usage: llm.Usage) -> pathlib.Path
            "\"approval\": \"12.34\" or null}}]}. When money waits for approval, money is [] and approval is the amount. "
            "Fees are deducted from the amount, never listed as negative money. Follow each rule literally, including its order "
            "(for example 'offer a replacement first' means no refund yet). Cover every rule at least once and each boundary "
-           "(exactly at a limit, one over, day boundaries). Compute every amount by hand, rounded half up to cents. "
+           "(just below, exactly at and above every approval threshold, with the amount in the facts; day boundaries). Compute every amount by hand, rounded half up to cents. "
            "Use exactly the facts keys in interface.facts. JSON only.")
     user = json.dumps({"rules": mold.get("rules"), "policy": mold.get("policy"), "interface": mold.get("interface")}, indent=1)[:20000]
     text = await llm.chat("examine", sys, user, usage, max_tokens=24000, timeout=420)

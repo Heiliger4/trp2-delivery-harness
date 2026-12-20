@@ -46,11 +46,35 @@ tot_cost = sum(e.get("cost_usd", 0) for e in ledger)
 tot_s = sum(e.get("seconds", 0) for e in ledger)
 o += ["", f"Total over {len(ledger)} stage runs: {tot_s:.2f} s, ${tot_cost:.4f}.", ""]
 
-o += ["## Per release and per accepted change", "", "| Product | Version | Order | Stage runs | Seconds | Cost USD |", "|---|---|---|---|---|---|"]
-for r in releases:
-    es = [e for e in ledger if e.get("order_id") == r["order_id"] and e.get("run_id") == r["run_id"]]
+o += ["## Per release and per accepted change", "",
+      "Each ledger row is counted once: under the release it led to (same order and run, matched by version, otherwise the next release).", "",
+      "| Product | Version | Order | Stage runs | Seconds | Cost USD |", "|---|---|---|---|---|---|"]
+by_key = collections.defaultdict(list)
+for i, r in enumerate(releases):
+    by_key[(r["run_id"], r["order_id"])].append(i)
+share, unreleased = collections.defaultdict(list), []
+pending = collections.defaultdict(list)  # rows waiting for the next release of their order
+for e in ledger:
+    k = (e.get("run_id"), e.get("order_id"))
+    idx = by_key.get(k)
+    if not idx:
+        unreleased.append(e)
+        continue
+    hit = next((i for i in idx if releases[i]["version"] == e.get("version")), None)
+    if hit is None:
+        pending[k].append(e)
+    else:
+        share[hit] += pending.pop(k, []) + [e]
+for k, rows in pending.items():
+    share[by_key[k][-1]] += rows
+for i, r in enumerate(releases):
+    es = share[i]
     o.append(f"| {r['product_id']} | {r['version']} | {r['order_id']} ({'change' if r['what'].startswith('change') else 'new'}) | {len(es)} | "
              f"{sum(e.get('seconds', 0) for e in es):.2f} | {sum(e.get('cost_usd', 0) for e in es):.4f} |")
+o += [f"| (no release) | - | - | {len(unreleased)} | {sum(e.get('seconds', 0) for e in unreleased):.2f} | {sum(e.get('cost_usd', 0) for e in unreleased):.4f} |"]
+counted = [e for es in share.values() for e in es] + unreleased
+assert len(counted) == len(ledger), "every ledger row must be counted exactly once"
+o += ["", f"Check: {len(counted)} stage runs and ${sum(e.get('cost_usd', 0) for e in counted):.4f} above, equal to the ledger total."]
 
 o += ["", "## Per delivery", "", "| Run | Deliveries | handled | deferred | rejected | Median ms | p95 ms | Max ms | Versions serving | Cost per delivery USD |",
       "|---|---|---|---|---|---|---|---|---|---|"]

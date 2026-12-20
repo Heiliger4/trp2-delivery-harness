@@ -71,6 +71,30 @@ Exactly once inside the app: decisions are stored under ticket + hash of what th
 request returns the same decision and changes nothing; every money call carries an idempotency key from ticket,
 line and action; an approval is claimed by its id before it acts, so a duplicate event does nothing.
 
+## When a switch does not go to plan
+
+| Case | What happens | Code |
+|---|---|---|
+| New version exits while starting | `RuntimeError`; the live pointer is not changed, the old version keeps serving | `deploy.py: start` |
+| New version never answers `/health` with its own version (100 tries, 0.2 s apart, 2 s limit each) | the process is stopped, `RuntimeError`, the old version keeps serving | `deploy.py: start` |
+| Healthy at start, unhealthy at the switch | the switch is refused | `deploy.py: switch` |
+| A delivery is in flight during the switch | it finishes on the old version; new ones go to the new version | `traffic.py`, `deploy.py: _drain_and_stop` |
+| The old version still holds requests after 15 minutes | it is stopped anyway; such a request is not protected | `deploy.py: _drain_and_stop` |
+| The app cannot answer before the deadline | `deferred` is answered in time; the late result is logged under the same `request_id` | `traffic.py: _route, _late` |
+| The app call fails | `deferred`, kept for a person; this answer is returned once and not stored | `traffic.py: _route` |
+
+## The gate: what blocks a release
+
+Since 20 December (after grading) `factory/orders.py: gate_checks` blocks a version when the checks for it are absent,
+when a check fails, when the mold names an approval limit that disagrees with its policy, or, for model-built apps,
+when no check sits just below, at and above an approval threshold. A hold-for-a-person version has one check:
+its code names no call that moves money or changes an order. A blocked version is recorded in `gate/gate.jsonl` as
+`blocked`; on a change the previous version stays live. Older rows marked UNGATED were released before this rule.
+
+One check and its limit: `B-limit-over` (rule R10, `checks/refund_desk/cases.json`) expects a refund of 250.01 to wait
+for approval; `B-limit-exact` expects 250.00 to be paid. Both call `decide()` with ready-made facts, so they would not
+notice an amount sent in the wrong unit, a wrong channel name, or a customer message read wrongly.
+
 ## How a change goes live
 
 The change order's text becomes a parameter patch; the mold gets a new version and `effective_from`; the code is

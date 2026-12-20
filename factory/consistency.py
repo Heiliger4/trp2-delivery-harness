@@ -23,6 +23,8 @@ def check(mold: dict) -> list[str]:
     texts = [(str(r.get("id")), str(r.get("text", ""))) for r in mold.get("rules", [])]
     texts += [(f"decision {i + 1}", str(d.get("decision", ""))) for i, d in enumerate(mold.get("decisions", []))]
     for where, text in texts:
+        if text.startswith("Superseded"):
+            continue
         for sentence in re.split(r"(?<=[.;])\s+(?=[A-Z])", text):
             if "approv" not in sentence.lower() or HISTORY.search(sentence):
                 continue
@@ -36,6 +38,32 @@ def check(mold: dict) -> list[str]:
                 if re.search(rf"(?:€|EUR ?)\s?{re.escape(amount)}(?:\.00)? or more", text, re.I):
                     problems.append(f"the change says over €{amount}, but {where} says €{amount} or more")
     return list(dict.fromkeys(problems))
+
+
+def supersede(mold: dict) -> None:
+    """After a change order, mark earlier decisions that still name an old approval limit, so no reader takes them
+    as current. The text is kept."""
+    limits = _limits(mold)
+    for d in mold.get("decisions", []):
+        text = str(d.get("decision", ""))
+        if "approv" in text.lower() and limits and _amounts(text) - limits and not text.startswith("Superseded"):
+            d["decision"] = "Superseded by a change order: " + text
+
+
+def missing_boundaries(spec: dict, mold: dict) -> list[str]:
+    """Required checks: for each approval threshold, cases just below, exactly at and above it."""
+    amounts = [float(v) for c in spec.get("decision_cases", []) for k, v in (c.get("facts") or {}).items()
+               if "amount" in k and re.fullmatch(r"\d+(\.\d+)?", str(v))]
+    problems = []
+    for name, limit in (mold.get("policy") or {}).items():
+        if "approval" not in name or "without" in name or isinstance(limit, bool) or not isinstance(limit, (int, float)) or limit <= 0:
+            continue
+        want = {"just below": any(limit - 1 <= a < limit for a in amounts), "exactly at": limit in amounts,
+                "above": any(a > limit for a in amounts)}
+        absent = [k for k, ok in want.items() if not ok]
+        if absent:
+            problems.append(f"no check {', '.join(absent)} {name} = {limit:g}")
+    return problems
 
 
 def blocking(found: list[str]) -> list[str]:
