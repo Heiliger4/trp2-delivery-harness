@@ -37,7 +37,7 @@
   },
   {
    "id": "R6",
-   "text": "Missing-item refunds for amounts of \u20ac20.00 or more require Aoife's approval in #accounts before money moves; the desk requests it via teamchat_request_approval and acts on the approval.decided webhook. This applies from 2026-03-10T13:00:00Z.",
+   "text": "Missing-item refunds over \u20ac20.00 require Aoife's approval in #accounts before money moves (before 2026-03-10T13:00:00Z: only from \u20ac300.00). The desk requests it via teamchat_request_approval and acts on the approval.decided webhook.",
    "source": "change order",
    "default": false,
    "reason": "Change order sets the missing-item approval threshold at \u20ac20, replacing the earlier \u20ac300 rule, applying from 2026-03-10T13:00:00Z."
@@ -51,8 +51,8 @@
   },
   {
    "id": "R8",
-   "text": "Refund amounts of \u20ac20.00 or more require approval from Aoife in #accounts before money moves; the desk requests it via teamchat_request_approval and acts on the approval.decided webhook. This applies from 2026-03-10T13:00:00Z.",
-   "source": "change order",
+   "text": "Any other refund of \u20ac300.00 or more requires Aoife's approval in #accounts before money moves.",
+   "source": "Aoife",
    "default": false,
    "reason": "Change order lowers the approval threshold for refunds to \u20ac20, applying from 2026-03-10T13:00:00Z; supersedes the earlier \u20ac300 threshold."
   },
@@ -114,7 +114,7 @@
   }
  ],
  "policy": {
-  "refund_approval_threshold_eur": 20,
+  "refund_approval_threshold_eur": 300,
   "approval_channel_accounts": "#accounts",
   "approval_channel_office": "#office-orders",
   "spoiled_requires_photo": true,
@@ -127,20 +127,21 @@
   "delivery_days_per_week": 3,
   "max_credit_without_approval_eur": 0,
   "max_credit_per_customer_month_eur": 0,
-  "max_refund_without_approval_eur": 19.99,
+  "max_refund_without_approval_eur": 299.99,
   "office_customer_id_prefix": "office-",
   "stale_notice_hours_default": 48,
   "shift_end": "Thursday 07:00 Irish time",
   "version": "1.3.0",
   "spoiled_refund_method": "card",
-  "change_effective_from": "2026-03-10T13:00:00Z"
+  "change_effective_from": "2026-03-10T13:00:00Z",
+  "missing_item_approval_above_eur": 20,
+  "spoiled_remedy": "card_refund"
  },
  "param_sources": {
   "refund_approval_threshold_eur": {
-   "value": 20,
-   "source": "change order",
-   "default": false,
-   "reason": "Change order: missing-item refunds over \u20ac20 need Aoife's approval in #accounts, effective 2026-03-10T13:00:00Z."
+   "value": 300,
+   "source": "Aoife (limit unchanged by the change order)",
+   "default": false
   },
   "approval_channel_accounts": {
    "value": "#accounts",
@@ -215,10 +216,9 @@
    "reason": "R\u00f3is\u00edn's monthly limit was not stated; zero is the safe default."
   },
   "max_refund_without_approval_eur": {
-   "value": 19.99,
-   "source": "change order",
-   "default": false,
-   "reason": "Derived from the \u20ac20 threshold in the change order."
+   "value": 299.99,
+   "source": "Aoife (limit unchanged by the change order)",
+   "default": false
   },
   "office_customer_id_prefix": {
    "value": "office-",
@@ -249,6 +249,16 @@
    "source": "change order",
    "default": false,
    "reason": "Change order: the changes take effect two changes from now, stated as 2026-03-10T13:00:00Z."
+  },
+  "missing_item_approval_above_eur": {
+   "value": 20,
+   "source": "change order larkspur-change-1",
+   "default": false
+  },
+  "spoiled_remedy": {
+   "value": "card_refund",
+   "source": "change order larkspur-change-1",
+   "default": false
   }
  },
  "delivery_kinds": [
@@ -462,7 +472,7 @@
    "version": "1.3.0",
    "effective_from": "2026-03-10T13:00:00Z",
    "params": {
-    "refund_approval_threshold_eur": 20,
+    "refund_approval_threshold_eur": 300,
     "approval_channel_accounts": "#accounts",
     "approval_channel_office": "#office-orders",
     "spoiled_requires_photo": true,
@@ -475,13 +485,15 @@
     "delivery_days_per_week": 3,
     "max_credit_without_approval_eur": 0,
     "max_credit_per_customer_month_eur": 0,
-    "max_refund_without_approval_eur": 19.99,
+    "max_refund_without_approval_eur": 299.99,
     "office_customer_id_prefix": "office-",
     "stale_notice_hours_default": 48,
     "shift_end": "Thursday 07:00 Irish time",
     "version": "1.3.0",
     "spoiled_refund_method": "card",
-    "change_effective_from": "2026-03-10T13:00:00Z"
+    "change_effective_from": "2026-03-10T13:00:00Z",
+    "missing_item_approval_above_eur": 20,
+    "spoiled_remedy": "card_refund"
    },
    "order_id": "larkspur-change-1"
   }

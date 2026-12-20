@@ -165,3 +165,4 @@ These were **not** part of any Sim Hours run or of commit `825d2ca`.
 | — | Under today's gate the refund desk releases pass 41/41 and the Larkspur releases are blocked. | `evidence/gate-on-releases.md`, `CHECKS.md` |
 | — | The gate checks the calls a model-built release sends, and catches the Larkspur subscription and address bugs. | `factory/calls.py`, `evidence/gate-on-releases.md` |
 | — | A second model family reviewed the refund checks; one open question (`E3`) and 8 untested paths. | `gate/independent-review.json`, `CHECKS.md` |
+| — | The stored Larkspur mold was corrected by hand after grading; the graded version is kept beside it and the released code was not changed. | `conversations/larkspur-pantry-generic-desk/MOLD.md` |

@@ -1,3 +1,5 @@
+> **Corrected after grading (20 December), by hand through the coding agent, not by a harness run.** The graded text is kept in `MOLD.as-graded.md`. The graded version applied the new €20 limit to every refund, wrote "over €20" as "€20 or more", and gave two settings no source. The released code was **not** changed and does not match this mold on the missing-item limit.
+
 # Mold: larkspur-pantry-generic-desk
 
 Client: Larkspur Pantry. Template: `generic_desk`. Policy version 1.3.0.
@@ -13,9 +15,9 @@ Customers write to us to skip, pause, cancel, change addresses, swap meals and c
 - **R3** Cutoff times are read from kitchen_get_cutoffs and the policy page 'Changing your box' is not used for the notice period because its 48-hour wording is out of date. _(source: Declan)_
 - **R4** Tuesday boxes close Sunday 18:00 and Saturday boxes close Thursday 18:00, all Irish time. Thursday boxes close Tuesday 12:00 Irish time from 2026-03-10T13:00:00Z; this applies from 2026-03-10T13:00:00Z. _(source: change order)_
 - **R5** A swap must never place a meal containing an allergen declared on the subscription; if the only available swap does, the desk refuses the swap and tells the customer. _(source: Declan)_
-- **R6** Missing-item refunds for amounts of €20.00 or more require Aoife's approval in #accounts before money moves; the desk requests it via teamchat_request_approval and acts on the approval.decided webhook. This applies from 2026-03-10T13:00:00Z. _(source: change order)_
+- **R6** Missing-item refunds over €20.00 require Aoife's approval in #accounts before money moves (before 2026-03-10T13:00:00Z: only from €300.00). The desk requests it via teamchat_request_approval and acts on the approval.decided webhook. _(source: change order)_
 - **R7** Spoiled items with a customer-supplied photo are refunded to the card at the meal's price via payments_refund; without a photo the desk asks for one and moves no money. This applies from 2026-03-10T13:00:00Z. _(source: change order)_
-- **R8** Refund amounts of €20.00 or more require approval from Aoife in #accounts before money moves; the desk requests it via teamchat_request_approval and acts on the approval.decided webhook. This applies from 2026-03-10T13:00:00Z. _(source: change order)_
+- **R8** Any other refund of €300.00 or more requires Aoife's approval in #accounts before money moves. _(source: Aoife)_
 - **R9** Any refund or change on an office order (customer id starting office-) requires approval from Tomás in #office-orders before the desk acts. _(source: Tomás)_
 - **R10** Store credit is never paid as cash; credit is issued via payments_issue_credit and flagged for review. _(source: default)_ **default** (Tool description states credit is never cash and needs review; no person contradicted this.)
 - **R11** Each subscription action (skip, pause, cancel, swap) is flagged for review as the tool requires and is not treated as final until reviewed. _(source: default)_ **default** (Subscription tools are documented as needing review; no person specified otherwise.)
@@ -29,7 +31,7 @@ Customers write to us to skip, pause, cancel, change addresses, swap meals and c
 
 | Parameter | Value | Source | Default? |
 |---|---|---|---|
-| `refund_approval_threshold_eur` | `20` | change order — reason: Change order: missing-item refunds over €20 need Aoife's approval in #accounts, effective 2026-03-10T13:00:00Z. | confirmed |
+| `refund_approval_threshold_eur` | `300` | Aoife (limit unchanged by the change order) | confirmed |
 | `approval_channel_accounts` | `"#accounts"` | Aoife — reason: Aoife named #accounts. | confirmed |
 | `approval_channel_office` | `"#office-orders"` | Tomás — reason: Tomás named #office-orders. | confirmed |
 | `spoiled_requires_photo` | `true` | Aoife — reason: Aoife: spoiled items only with a photo. | confirmed |
@@ -42,12 +44,14 @@ Customers write to us to skip, pause, cancel, change addresses, swap meals and c
 | `delivery_days_per_week` | `3` | Declan — reason: Declan: three delivery days a week. | confirmed |
 | `max_credit_without_approval_eur` | `0` | default — reason: Róisín's limit was not stated; zero is the safe default so all credit is approved. | **default** |
 | `max_credit_per_customer_month_eur` | `0` | default — reason: Róisín's monthly limit was not stated; zero is the safe default. | **default** |
-| `max_refund_without_approval_eur` | `19.99` | change order — reason: Derived from the €20 threshold in the change order. | confirmed |
+| `max_refund_without_approval_eur` | `299.99` | Aoife (limit unchanged by the change order) | confirmed |
 | `office_customer_id_prefix` | `"office-"` | Tomás — reason: Tomás stated office customer ids start with office-. | confirmed |
 | `stale_notice_hours_default` | `48` | default — reason: Only the out-of-date 48-hour page wording exists; kept as a flagged default, not a rule. | **default** |
 | `shift_end` | `"Thursday 07:00 Irish time"` | default — reason: Brief states the shift runs Monday 07:00 to Thursday 07:00. | **default** |
 | `spoiled_refund_method` | `"card"` | change order — reason: Change order: spoiled items with a photo refunded to the card instead of credited, effective 2026-03-10T13:00:00Z. | confirmed |
 | `change_effective_from` | `"2026-03-10T13:00:00Z"` | change order — reason: Change order: the changes take effect two changes from now, stated as 2026-03-10T13:00:00Z. | confirmed |
+| `missing_item_approval_above_eur` | `20` | change order larkspur-change-1 | confirmed |
+| `spoiled_remedy` | `"card_refund"` | change order larkspur-change-1 | confirmed |
 
 ## Decisions
 

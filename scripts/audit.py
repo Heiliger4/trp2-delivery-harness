@@ -16,6 +16,8 @@ for p in sorted((ROOT / "products").glob("*/mold.json")):
     probs = undocumented(m) + check(m)
     out.append(f"| {p.parent.name} | {len(m.get('rules', []))} | {len(m.get('policy', {}))} | "
                f"{sum(bool(v.get('default')) for v in src.values() if isinstance(v, dict))} | {len(m.get('decisions', []))} | {'<br>'.join(probs) or 'none'} |")
+out += ["", "The table is generated from the product repositories, which are unchanged. The mold stored in `conversations/larkspur-pantry-generic-desk/`",
+        "was corrected by hand after grading; the graded version is kept there as `mold.as-graded.json`."]
 (ROOT / "MOLD-AUDIT.md").write_text("\n".join(out) + "\n")
 
 gate = Orders.__new__(Orders)
