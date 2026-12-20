@@ -138,3 +138,10 @@ requests fail. The refund desk is the part we would trust: it passed every check
 Before trusting either, read the mold and confirm each parameter marked **default**, and have a person read the checks
 in `checks/` to see that they say what your policy means. Money waits for a person above your limit, and every money
 call carries a key so a repeat cannot pay twice.
+
+## Changes after the deadline (20 December, after grading)
+
+These were **not** part of any Sim Hours run or of commit `825d2ca`.
+- `factory/consistency.py` records money limits in a mold's text that disagree with its policy, and "over X" rewritten
+  as "X or more" (`tests/test_consistency.py`). It records them in `gate/consistency.jsonl`; it does not block a release.
+- A stored app is no longer reused if the practice test sees a bad call or an empty value in a service call.

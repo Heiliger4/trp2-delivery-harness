@@ -18,6 +18,7 @@ import traceback
 
 from appkit.mcp_client import MCPClient, ToolError
 
+from . import consistency
 from . import discovery, examiner, llm, mold as moldlib, smoke
 from .config import (GITHUB_TOKEN, KILL_SWITCH, PUBLIC_URL, RECORDS, TEMPLATES, VAR)
 from .deploy import Deployer
@@ -290,6 +291,11 @@ class Orders:
                                 app_files: dict | None = None, checks: str | None = None, harness: str = "template-instantiate",
                                 model: str = "none", usage=None, ungated: bool = False, final: bool = True) -> str | None:
         order_id, run_id = o["order_id"], o.get("run_id") or "local"
+        stale = consistency.check(m)
+        if stale:  # recorded for a person; it does not stop the release
+            (RECORDS / "gate").mkdir(exist_ok=True)
+            with (RECORDS / "gate" / "consistency.jsonl").open("a") as f:
+                f.write(json.dumps({"product_id": product_id, "version": version, "run_id": run_id, "problems": stale}) + "\n")
         template = m.get("template", "refund_desk")
         checks = checks or ("refund_desk" if template == "refund_desk" else product_id)
         self.set_state(order_id, "building", "implement")
@@ -403,8 +409,8 @@ class Orders:
             m2 = {**old["mold"], "order_id": order_id, "conversation_log": m["conversation_log"], "questions_asked": m["questions_asked"], "changes": []}
             m2["policy_history"] = [{"version": "pending", "effective_from": None, "params": m2["policy"], "order_id": order_id}]
             found = await self.try_on_practice(o, product_id, m2, old["files"], tools, tickets)
-            # a refused empty field is harmless; a crash or a wrong amount is not
-            if not [p for p in found if p.startswith(("crash", "the app")) or "amount" in p]:
+            # a crash, a wrong amount or an empty value in a service call stops the reuse
+            if not consistency.blocking(found):
                 m2["decisions"] = [{"decision": f"Re-released the code of commit {old['commit'][:12]} with that run's pre-change mold.",
                                     "reason": f"Built by this harness for the same order in run {old['run_id']}; it handles the practice tickets without faults."}]
                 sha = await self.build_and_release(o, product_id, repo, m2, version, issue, True, app_files=old["files"],
