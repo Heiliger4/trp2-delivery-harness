@@ -366,9 +366,10 @@ class Orders:
         spec = CHECKS / checks / "cases.json"
         if not spec.exists():
             return {"ok": False, "error": f"required checks are absent for {checks}", "results": []}
-        problems = consistency.check(m)
+        cases = json.loads(spec.read_text())
+        problems = consistency.check(m) + consistency.undocumented(m) + consistency.uncovered_rules(cases, m)
         if template != "refund_desk":
-            problems += consistency.missing_boundaries(json.loads(spec.read_text()), m)
+            problems += consistency.missing_boundaries(cases, m)
         res = examiner.run_checks(rel, checks, 3)
         if problems:
             res = {**res, "ok": False, "error": "; ".join(problems + [str(res.get("error", ""))]).strip("; ")}

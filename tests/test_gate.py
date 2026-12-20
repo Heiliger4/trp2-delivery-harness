@@ -23,6 +23,10 @@ m = {**mold, "decisions": [{"decision": "Apply the €300 approval threshold."}]
 assert check(m)
 supersede(m)
 assert m["decisions"][0]["decision"].startswith("Superseded") and not check(m)
+# 5. a rule without a check, and a setting without a source
+from factory.consistency import uncovered_rules, undocumented
+assert uncovered_rules({"decision_cases": [{"rules": ["R1"]}]}, {"rules": [{"id": "R1"}, {"id": "R2"}]}) == ["no check for rule R2"]
+assert undocumented({"policy": {"limit": 1}}) == ["setting limit has no source"]
 print("gate tests passed")
 p = root / "checks" / "larkspur-pantry-generic-desk" / "cases.json"
 lm = json.loads((root / "products" / "larkspur-pantry-generic-desk" / "mold.json").read_text())

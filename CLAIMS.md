@@ -161,3 +161,5 @@ These were **not** part of any Sim Hours run or of commit `825d2ca`.
 - `RESULTS.md` counted a stage run once per release that shared its order and run; it now counts each row once.
 - The product repositories are copied to `evidence/product-repos/` (git bundle, log and issues), so issue numbers and
   commits cited in the records can be checked: `git clone evidence/product-repos/<product>/repo.bundle`.
+| — | Every approval limit, rule, setting and decision is audited per mold (`MOLD-AUDIT.md`); two Larkspur settings have no source and one decision is stale. | `scripts/audit.py` |
+| — | Under today's gate the refund desk releases pass 41/41 and the Larkspur releases are blocked. | `evidence/gate-on-releases.md`, `CHECKS.md` |

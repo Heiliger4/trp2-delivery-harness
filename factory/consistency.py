@@ -66,6 +66,32 @@ def missing_boundaries(spec: dict, mold: dict) -> list[str]:
     return problems
 
 
+def undocumented(mold: dict) -> list[str]:
+    """Every rule names its source, every policy setting has a source or is a default with a reason, and every
+    decision says why."""
+    problems = []
+    for r in mold.get("rules", []):
+        if not r.get("source"):
+            problems.append(f"rule {r.get('id')} has no source")
+        elif r.get("default") and not r.get("reason"):
+            problems.append(f"rule {r.get('id')} is a default with no reason")
+    sources = mold.get("param_sources", {})
+    for name in mold.get("policy", {}):
+        entry = sources.get(name)
+        if name != "version" and not (isinstance(entry, dict) and entry.get("source")):
+            problems.append(f"setting {name} has no source")
+        elif name != "version" and entry.get("default") and not entry.get("reason"):
+            problems.append(f"setting {name} is a default with no reason")
+    problems += [f"decision {i + 1} has no reason" for i, d in enumerate(mold.get("decisions", [])) if not d.get("reason")]
+    return problems
+
+
+def uncovered_rules(spec: dict, mold: dict) -> list[str]:
+    """Required checks: every rule of the mold is named by at least one check."""
+    covered = {r for key in ("decision_cases", "reader_cases") for c in spec.get(key, []) for r in c.get("rules", [])}
+    return [f"no check for rule {r.get('id')}" for r in mold.get("rules", []) if r.get("id") not in covered]
+
+
 def blocking(found: list[str]) -> list[str]:
     """Practice-test problems that stop a reused app: crashes, wrong amounts, and calls sent with wrong values."""
     return [p for p in found if p.startswith(("crash", "the app", "bad call")) or "amount" in p or "empty" in p]
