@@ -18,7 +18,7 @@ import traceback
 
 from appkit.mcp_client import MCPClient, ToolError
 
-from . import consistency
+from . import calls, consistency
 from . import discovery, examiner, llm, mold as moldlib, smoke
 from .config import (GITHUB_TOKEN, KILL_SWITCH, PUBLIC_URL, RECORDS, TEMPLATES, VAR, CHECKS)
 from .deploy import Deployer
@@ -369,7 +369,7 @@ class Orders:
         cases = json.loads(spec.read_text())
         problems = consistency.check(m) + consistency.undocumented(m) + consistency.uncovered_rules(cases, m)
         if template != "refund_desk":
-            problems += consistency.missing_boundaries(cases, m)
+            problems += consistency.missing_boundaries(cases, m) + calls.check(rel, checks, m)
         res = examiner.run_checks(rel, checks, 3)
         if problems:
             res = {**res, "ok": False, "error": "; ".join(problems + [str(res.get("error", ""))]).strip("; ")}
@@ -586,6 +586,9 @@ class Orders:
         consistency.supersede(m2)
         m2["policy"]["version"] = version
         m2["param_sources"].update(new.get("param_sources") or {})
+        for name, value in m2["policy"].items():  # every setting a change adds is documented
+            if name != "version" and name not in m2["param_sources"]:
+                m2["param_sources"][name] = {"value": value, "source": f"change order {order_id} (read by model)", "default": False}
         m2["interface"] = {**(new.get("interface") or fixed), **{k: fixed[k] for k in ("statuses", "action_types", "money_actions", "plan_shape") if k in fixed}}
         m2["changes"][-1]["patch"] = {"summary": new.get("summary")}
         m2["template"] = "generic_desk"
