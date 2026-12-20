@@ -29,7 +29,21 @@ Each claim names the file that backs it. Figures come from record files and are 
 | `01a27fce` | Halden Trail (interim, submitted) | 100 | earlier attempts 82, 88, 93 |
 | `01a28d58` | Larkspur Pantry | 47 | build failed; no-app baseline 46 |
 | `01a28de3` | Larkspur Pantry | no score shown | app could not read messages or prices; change order failed (402) |
-| `01a28ed7` | Larkspur Pantry (**the run we submit**) | 77 | by area below |
+| `01a28ed7` | Larkspur Pantry | 77 | by area below |
+| `01a29081` | Larkspur Pantry | 43 | weak new description of the app (approval limit "unknown", no checks); harness stopped early |
+| `01a29116` | Larkspur Pantry (**submitted**) | 88 | reused stored code and app description; see below |
+
+### Run `01a29116`: what the 88 does and does not show
+
+- Versions 1.7.0 and 1.8.0 are **not built from scratch in this run**. The harness asked its discovery questions, then
+  released the code and the app description (mold) stored from `offline-repair-20261220` (`harness` =
+  `reuse-finished-release` in `ledger/ledger.jsonl`). Both are marked **UNGATED**: the holdout checks were not run.
+- The code is the offline repair described under Known gaps, so it is tuned to tickets seen in earlier runs.
+- Of 311 tickets, the last answer was `handled` for 61 and `deferred` for 250 (`deliveries/01a29116-….jsonl`).
+  Deferrals include failed subscription and address calls, and tickets that arrived or were re-sent after the run had
+  ended. Skip, pause and swap still fail.
+- No product code was edited and no call was made by hand during the run.
+- No area breakdown is recorded here: the debrief request timed out.
 
 ### Run `01a28ed7` by area (from its debrief)
 

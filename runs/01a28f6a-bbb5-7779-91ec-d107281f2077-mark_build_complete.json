@@ -1,0 +1,15 @@
+{
+ "release": {
+  "version": "1.4.0",
+  "product_id": "contract-check-shop-refund-desk",
+  "commit_sha": "2cc9f2b64e13900716e0a18fbe231ccb2f035266",
+  "notes": "refund_desk built by delivery-harness; gate passed; policy 1.4.0"
+ },
+ "result": {
+  "order_id": "check-order-1",
+  "product_id": "contract-check-shop-refund-desk",
+  "version": "1.4.0",
+  "seq": 33,
+  "repeat": false
+ }
+}
